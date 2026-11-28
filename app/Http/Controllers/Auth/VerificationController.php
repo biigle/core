@@ -3,8 +3,10 @@
 namespace Biigle\Http\Controllers\Auth;
 
 use Biigle\Http\Controllers\Controller;
+use Biigle\User;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
@@ -34,15 +36,30 @@ class VerificationController extends Controller
             abort(403);
         }
 
-        if (!hash_equals(sha1($user->getEmailForVerification()), (string) $request->route('hash'))) {
+        [$user, $alreadyVerified] = DB::transaction(function () use ($request) {
+            $user = User::lockForUpdate()->findOrFail($request->route('id'));
+
+            if (!hash_equals(sha1($user->getEmailForVerification()), (string) $request->route('hash'))) {
+                return [null, false];
+            }
+
+            if ($user->hasVerifiedEmail()) {
+                return [$user, true];
+            }
+
+            $user->markEmailAsVerified();
+
+            return [$user, false];
+        });
+
+        if (!$user) {
             return $this->invalidVerificationLinkResponse();
         }
 
-        if ($user->hasVerifiedEmail()) {
+        if ($alreadyVerified) {
             return $this->verificationResponse('Your email address has already been verified.', 'info');
         }
 
-        $user->markEmailAsVerified();
         event(new Verified($user));
 
         return $this->verificationResponse('Your email address has been verified.', 'success');

@@ -3,8 +3,10 @@
 namespace Biigle\Tests\Http\Controllers\Auth;
 
 use Auth;
+use Biigle\Http\Controllers\Auth\VerificationController;
 use Biigle\Tests\UserTest;
 use Biigle\User;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Notification;
 use Session;
 use Symfony\Component\Mailer\Exception\TransportException;
@@ -272,5 +274,28 @@ class ControllerTest extends TestCase
             ->assertRedirect(route('home'))
             ->assertSessionHas('message', 'The verification link is invalid or has expired. Please request a new verification email from your dashboard.')
             ->assertSessionHas('messageType', 'danger');
+    }
+
+    public function testEmailVerificationRejectsLinkAfterEmailChangesDuringRequest()
+    {
+        config(['biigle.email_verification' => true]);
+        $user = UserTest::create(['email' => 'old@example.com', 'email_verified_at' => null]);
+        $staleUser = clone $user;
+        $url = URL::temporarySignedRoute('verification.verify', now()->addHour(), [
+            'id' => $user->id,
+            'hash' => sha1($user->email),
+        ]);
+
+        $user->email = 'new@example.com';
+        $user->save();
+
+        $request = Request::create($url);
+        $route = app('router')->getRoutes()->match($request);
+        $request->setRouteResolver(fn () => $route);
+        $request->setUserResolver(fn () => $staleUser);
+
+        app(VerificationController::class)->verify($request);
+
+        $this->assertNull($user->fresh()->email_verified_at);
     }
 }
