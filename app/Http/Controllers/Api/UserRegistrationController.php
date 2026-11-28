@@ -8,6 +8,7 @@ use Biigle\Notifications\RegistrationRejected;
 use Biigle\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 
 class UserRegistrationController extends Controller
 {
@@ -40,12 +41,18 @@ class UserRegistrationController extends Controller
             abort(Response::HTTP_NOT_FOUND);
         }
 
-        $user = User::where('role', Role::GUEST)->findOrFail($id);
-        $user->registration_approved_at = now();
-        if (!$this->isEmailVerificationEnabled() || $user->hasVerifiedEmail()) {
-            $user->role = Role::EDITOR;
-        }
-        $user->save();
+        $user = DB::transaction(function () use ($id) {
+            $user = User::where('role', Role::GUEST)
+                ->lockForUpdate()
+                ->findOrFail($id);
+            $user->registration_approved_at = now();
+            if (!$this->isEmailVerificationEnabled() || $user->hasVerifiedEmail()) {
+                $user->role = Role::EDITOR;
+            }
+            $user->save();
+
+            return $user;
+        });
 
         $user->notify(new RegistrationAccepted);
 

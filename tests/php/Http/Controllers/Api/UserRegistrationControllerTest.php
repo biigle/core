@@ -46,6 +46,25 @@ class UserRegistrationControllerTest extends ApiTestCase
         Notification::assertSentTo($user, RegistrationAccepted::class);
     }
 
+    public function testVerificationPromotionUsesCurrentPersistedState()
+    {
+        Notification::fake();
+        config([
+            'biigle.email_verification' => true,
+            'biigle.user_registration_confirmation' => true,
+        ]);
+        $user = UserTest::create(['role' => Role::GUEST, 'email_verified_at' => null]);
+        $staleEventUser = clone $user;
+
+        $user->email_verified_at = now();
+        $user->registration_approved_at = now();
+        $user->save();
+
+        event(new Verified($staleEventUser));
+
+        $this->assertSame(Role::EDITOR, $user->fresh()->role);
+    }
+
     public function testAcceptRedirectReviewer()
     {
         Notification::fake();

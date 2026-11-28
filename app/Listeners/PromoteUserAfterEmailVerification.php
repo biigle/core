@@ -5,6 +5,7 @@ namespace Biigle\Listeners;
 use Biigle\Enums\Role;
 use Biigle\User;
 use Illuminate\Auth\Events\Verified;
+use Illuminate\Support\Facades\DB;
 
 class PromoteUserAfterEmailVerification
 {
@@ -19,12 +20,17 @@ class PromoteUserAfterEmailVerification
             return;
         }
 
-        if (
-            $user->role === Role::GUEST
-            && (!config('biigle.user_registration_confirmation') || $user->registration_approved_at)
-        ) {
-            $user->role = Role::EDITOR;
-            $user->save();
-        }
+        DB::transaction(function () use ($user): void {
+            $user = User::whereKey($user->getKey())->lockForUpdate()->first();
+            if (
+                $user
+                && $user->role === Role::GUEST
+                && $user->hasVerifiedEmail()
+                && (!config('biigle.user_registration_confirmation') || $user->registration_approved_at)
+            ) {
+                $user->role = Role::EDITOR;
+                $user->save();
+            }
+        });
     }
 }
