@@ -41,7 +41,7 @@ class UserRegistrationController extends Controller
             abort(Response::HTTP_NOT_FOUND);
         }
 
-        $user = DB::transaction(function () use ($id) {
+        [$user, $isPromoted] = DB::transaction(function () use ($id) {
             $user = User::where('role', Role::GUEST)
                 ->lockForUpdate()
                 ->findOrFail($id);
@@ -51,10 +51,12 @@ class UserRegistrationController extends Controller
             }
             $user->save();
 
-            return $user;
+            return [$user, $user->role === Role::EDITOR];
         });
 
-        $user->notify(new RegistrationAccepted);
+        if ($isPromoted) {
+            $user->notify(new RegistrationAccepted);
+        }
 
         if (!$this->isAutomatedRequest()) {
             if ($request->user()->can('sudo')) {
@@ -65,7 +67,12 @@ class UserRegistrationController extends Controller
 
             return $response
                 ->with('messageType', 'success')
-                ->with('message', 'The user has been accepted as editor');
+                ->with(
+                    'message',
+                    $isPromoted
+                        ? 'The user has been accepted as editor'
+                        : 'The user has been approved but must verify their email address before receiving editor access'
+                );
         }
     }
 

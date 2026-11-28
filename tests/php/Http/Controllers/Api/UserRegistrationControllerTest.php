@@ -34,6 +34,7 @@ class UserRegistrationControllerTest extends ApiTestCase
             ->assertStatus(200);
         $this->assertSame(Role::GUEST, $user->fresh()->role);
         $this->assertNotNull($user->fresh()->registration_approved_at);
+        Notification::assertNotSentTo($user, RegistrationAccepted::class);
 
         // Verify user: This should make him editor
         $user = $user->fresh();
@@ -68,21 +69,32 @@ class UserRegistrationControllerTest extends ApiTestCase
     public function testAcceptRedirectReviewer()
     {
         Notification::fake();
-        config(['biigle.user_registration_confirmation' => true]);
-        $user = UserTest::create(['role' => Role::GUEST]);
+        config([
+            'biigle.email_verification' => true,
+            'biigle.user_registration_confirmation' => true,
+        ]);
+        $user = UserTest::create(['role' => Role::GUEST, 'email_verified_at' => null]);
         $this->beGlobalReviewer();
         $this->get("/api/v1/accept-user-registration/{$user->id}")
-            ->assertRedirectToRoute('home');
+            ->assertRedirectToRoute('home')
+            ->assertSessionHas('message', 'The user has been approved but must verify their email address before receiving editor access');
+        Notification::assertNotSentTo($user, RegistrationAccepted::class);
     }
 
     public function testAcceptRedirectAdmin()
     {
         Notification::fake();
-        config(['biigle.user_registration_confirmation' => true]);
+        config([
+            'biigle.email_verification' => false,
+            'biigle.user_registration_confirmation' => true,
+        ]);
         $user = UserTest::create(['role' => Role::GUEST]);
         $this->beGlobalAdmin();
         $this->get("/api/v1/accept-user-registration/{$user->id}")
-            ->assertRedirectToRoute('admin-users-show', $user->id);
+            ->assertRedirectToRoute('admin-users-show', $user->id)
+            ->assertSessionHas('message', 'The user has been accepted as editor');
+        $this->assertSame(Role::EDITOR, $user->fresh()->role);
+        Notification::assertSentTo($user, RegistrationAccepted::class);
     }
 
     public static function registrationFeatureConfigProvider(): array
