@@ -145,7 +145,7 @@ class RegisterController extends Controller
         // Uses the per-IP registration limit defined in RouteServiceProvider.
         $limit = RateLimiter::limiter('registration')($request);
         if (RateLimiter::tooManyAttempts($limit->key, $limit->maxAttempts)) {
-            return redirect()->route('register')->withInput()
+            return redirect()->route('register')->withInput($request->except(['current_password', 'password', 'password_confirmation', 'auth_password']))
                 ->with('message', 'Please wait before submitting the form again.')
                 ->with('messageType', 'danger');
         }
