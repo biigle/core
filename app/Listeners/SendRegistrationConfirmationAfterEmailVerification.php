@@ -21,7 +21,7 @@ class SendRegistrationConfirmationAfterEmailVerification
         }
 
         $user = $event->user;
-        if (!$user instanceof User || $user->role !== Role::GUEST) {
+        if (!$user instanceof User || $user->role !== Role::GUEST || !is_null($user->registration_approved_at)) {
             return;
         }
 
