@@ -79,6 +79,6 @@ class ExportReady extends Notification
      */
     protected function getUrl(): string
     {
-        return url("api/v1/export-files/{$this->export->id}");
+        return route('export-files.show', ['id' => $this->export->id]);
     }
 }

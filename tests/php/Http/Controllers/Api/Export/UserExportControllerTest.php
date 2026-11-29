@@ -13,6 +13,28 @@ use ZipArchive;
 
 class UserExportControllerTest extends ApiTestCase
 {
+    public function testStoreAuthorization(): void
+    {
+        $this->doTestApiRoute('POST', '/api/v1/export/users');
+
+        $this->beAdmin();
+        $this->postJson('/api/v1/export/users', ['only' => [1]])
+            ->assertStatus(403);
+    }
+
+    public function testStoreSelection(): void
+    {
+        $this->beGlobalAdmin();
+        $included = User::factory()->create();
+        $excluded = User::factory()->create();
+
+        $this->postJson('/api/v1/export/users', ['only' => [$included->id]])
+            ->assertStatus(201);
+
+        $this->assertSame([$included->id], ExportFile::firstOrFail()->entity_ids);
+        $this->assertNotContains($excluded->id, ExportFile::firstOrFail()->entity_ids);
+    }
+
     public function testStoreAndGenerate(): void
     {
         Queue::fake();
@@ -24,7 +46,7 @@ class UserExportControllerTest extends ApiTestCase
 
         $this->postJson('/api/v1/export/users', ['except' => []])
             ->assertStatus(201)
-            ->assertJson(['type' => 'users', 'entity_ids' => $ids, 'ready_at' => null]);
+            ->assertJson(['type' => 3, 'entity_ids' => $ids, 'ready_at' => null]);
 
         $export = ExportFile::firstOrFail();
         Queue::assertPushed(GenerateExportJob::class);

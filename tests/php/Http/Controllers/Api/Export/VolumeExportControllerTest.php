@@ -6,7 +6,10 @@ use ApiTestCase;
 use Biigle\ExportFile;
 use Biigle\Jobs\GenerateExportJob;
 use Biigle\Tests\VolumeTest;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use Queue;
+use ZipArchive;
 
 class VolumeExportControllerTest extends ApiTestCase
 {
@@ -17,6 +20,29 @@ class VolumeExportControllerTest extends ApiTestCase
         $this->beAdmin();
         $this->postJson('/api/v1/export/volumes', ['only' => [1]])
             ->assertStatus(403);
+    }
+
+    public function testStoreAndGenerate(): void
+    {
+        Queue::fake();
+        Notification::fake();
+        Storage::fake('exports');
+        $volume = VolumeTest::create();
+        $this->beGlobalAdmin();
+
+        $this->postJson('/api/v1/export/volumes', ['only' => [$volume->id]])
+            ->assertStatus(201)
+            ->assertJson(['type' => 1, 'entity_ids' => [$volume->id], 'ready_at' => null]);
+
+        $export = ExportFile::firstOrFail();
+        Queue::assertPushed(GenerateExportJob::class);
+        (new GenerateExportJob($export))->handle();
+
+        Storage::disk('exports')->assertExists("{$export->id}.zip");
+        $zip = new ZipArchive;
+        $zip->open(Storage::disk('exports')->path("{$export->id}.zip"));
+        $this->assertSame([$volume->id], array_column(json_decode($zip->getFromName('volumes.json'), true), 'id'));
+        $zip->close();
     }
 
     public function testStorePersistsRequest()
@@ -141,6 +167,16 @@ class VolumeExportControllerTest extends ApiTestCase
         $this->beGlobalAdmin();
 
         $this->postJson('/api/v1/export/volumes', ['only' => [1]])
+            ->assertStatus(404);
+
+        $this->assertDatabaseCount('export_files', 0);
+    }
+
+    public function testStoreRejectsUnknownType()
+    {
+        $this->beGlobalAdmin();
+
+        $this->postJson('/api/v1/export/unknown', ['only' => [1]])
             ->assertStatus(404);
 
         $this->assertDatabaseCount('export_files', 0);

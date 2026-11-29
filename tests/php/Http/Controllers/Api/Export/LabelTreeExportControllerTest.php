@@ -13,6 +13,27 @@ use ZipArchive;
 
 class LabelTreeExportControllerTest extends ApiTestCase
 {
+    public function testStoreAuthorization(): void
+    {
+        $this->doTestApiRoute('POST', '/api/v1/export/label-trees');
+
+        $this->beAdmin();
+        $this->postJson('/api/v1/export/label-trees', ['only' => [1]])
+            ->assertStatus(403);
+    }
+
+    public function testStoreSelection(): void
+    {
+        $excluded = LabelTreeTest::create();
+        $included = LabelTreeTest::create();
+        $this->beGlobalAdmin();
+
+        $this->postJson('/api/v1/export/label-trees', ['except' => [$excluded->id]])
+            ->assertStatus(201);
+
+        $this->assertSame([$included->id], ExportFile::firstOrFail()->entity_ids);
+    }
+
     public function testStoreAndGenerate(): void
     {
         Queue::fake();
@@ -23,7 +44,7 @@ class LabelTreeExportControllerTest extends ApiTestCase
 
         $this->postJson('/api/v1/export/label-trees', ['only' => [$tree->id]])
             ->assertStatus(201)
-            ->assertJson(['type' => 'labelTrees', 'entity_ids' => [$tree->id], 'ready_at' => null]);
+            ->assertJson(['type' => 2, 'entity_ids' => [$tree->id], 'ready_at' => null]);
 
         $export = ExportFile::firstOrFail();
         Queue::assertPushed(GenerateExportJob::class);

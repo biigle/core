@@ -9,11 +9,6 @@ use Storage;
 
 class ExportFileController extends Controller
 {
-    public function __construct()
-    {
-        $this->middleware('can:sudo');
-    }
-
     /**
      * Download an export file.
      *

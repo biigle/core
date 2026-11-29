@@ -2,6 +2,7 @@
 
 namespace Biigle\Tests\Http\Controllers\Views;
 
+use Biigle\Enums\ExportType;
 use Biigle\Enums\ReportType;
 use Biigle\Enums\Role;
 use Biigle\Enums\Visibility;
@@ -378,7 +379,7 @@ class SearchControllerTest extends TestCase
     {
         $export = new ExportFile;
         $export->user()->associate($user);
-        $export->type = 'volumes';
+        $export->type = ExportType::VOLUMES;
         $export->description = $description;
         $export->entity_ids = [];
         $export->ready_at = $readyAt;

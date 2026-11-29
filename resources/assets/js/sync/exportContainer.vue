@@ -157,7 +157,10 @@ export default {
             };
 
             return storeExportApi[type](data)
-                .then(() => Messages.success(`The ${name} export was requested. You will be notified when it is ready.`), handleErrorResponse)
+                .then(() => {
+                    this.descriptions[type] = '';
+                    Messages.success(`The ${name} export was requested. You will be notified when it is ready.`);
+                }, handleErrorResponse)
                 .finally(this.finishLoading);
         },
         handleChosenLabelTrees(labelTrees) {

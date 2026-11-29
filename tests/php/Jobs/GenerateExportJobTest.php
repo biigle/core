@@ -2,6 +2,7 @@
 
 namespace Biigle\Tests\Jobs;
 
+use Biigle\Enums\ExportType;
 use Biigle\ExportFile;
 use Biigle\Jobs\GenerateExportJob;
 use Biigle\Notifications\ExportReady;
@@ -42,7 +43,7 @@ class GenerateExportJobTest extends TestCase
     {
         $export = new ExportFile;
         $export->user()->associate($user);
-        $export->type = 'users';
+        $export->type = ExportType::USERS;
         $export->entity_ids = [$user->id];
         $export->ready_at = $readyAt;
         $export->save();

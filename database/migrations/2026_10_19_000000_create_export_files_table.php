@@ -18,7 +18,7 @@ return new class extends Migration {
                 ->constrained()
                 ->onDelete('cascade');
 
-            $table->string('type');
+            $table->unsignedSmallInteger('type');
             $table->string('description')->nullable();
             $table->jsonb('entity_ids');
             $table->timestamp('ready_at')->nullable();

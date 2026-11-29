@@ -3,6 +3,7 @@
 namespace Biigle\Tests\Http\Controllers\Api\Export;
 
 use ApiTestCase;
+use Biigle\Enums\ExportType;
 use Biigle\Enums\Role;
 use Biigle\ExportFile;
 use Biigle\Tests\UserTest;
@@ -101,7 +102,7 @@ class ExportFileControllerTest extends ApiTestCase
     {
         $export = new ExportFile;
         $export->user()->associate($owner);
-        $export->type = 'volumes';
+        $export->type = ExportType::VOLUMES;
         $export->entity_ids = [];
         $export->ready_at = $readyAt;
         $export->save();

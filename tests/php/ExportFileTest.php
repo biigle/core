@@ -2,6 +2,7 @@
 
 namespace Biigle\Tests;
 
+use Biigle\Enums\ExportType;
 use Biigle\ExportFile;
 use Biigle\User;
 use Storage;
@@ -32,7 +33,7 @@ class ExportFileTest extends TestCase
     {
         $export = new ExportFile;
         $export->user()->associate(User::factory()->create());
-        $export->type = 'volumes';
+        $export->type = ExportType::VOLUMES;
         $export->entity_ids = [];
         $export->save();
 

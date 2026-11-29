@@ -10,7 +10,7 @@
                 @else
                     <small class="text-muted" title="Export is pending to be generated">Pending for {{$export->created_at->diffForHumans(null, true)}}</small>
                 @endif
-                <form action="{{url("api/v1/export-files/{$export->id}")}}" method="POST" style="display: inline-block;" onsubmit="return confirm('Are you sure that you want to delete this export?')">
+                <form action="{{route('export-files.destroy', ['id' => $export->id])}}" method="POST" style="display: inline-block;" onsubmit="return confirm('Are you sure that you want to delete this export?')">
                     <input type="hidden" name="_token" value="{{ csrf_token() }}">
                     <input type="hidden" name="_method" value="DELETE">
                     <button type="submit" class="btn btn-default btn-xs" title="Delete this export"><i class="fa fa-trash-alt"></i></button>
@@ -18,7 +18,7 @@
             </span>
             <span class="search-results__name">
                 @if ($export->ready_at)
-                    <a href="{{url("api/v1/export-files/{$export->id}")}}">{{$export->description ?: $exportName}}</a>
+                    <a href="{{route('export-files.show', ['id' => $export->id])}}">{{$export->description ?: $exportName}}</a>
                 @else
                     {{$export->description ?: $exportName}}
                 @endif

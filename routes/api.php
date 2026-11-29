@@ -50,9 +50,7 @@ $router->resource('api-tokens', 'ApiTokenController', [
     'parameters' => ['api-tokens' => 'id'],
 ]);
 
-$router->post('export/users', 'Export\UserExportController@store');
-$router->post('export/label-trees', 'Export\LabelTreeExportController@store');
-$router->post('export/volumes', 'Export\VolumeExportController@store');
+$router->post('export/{type}', 'Export\Controller@store');
 
 $router->resource('export-files', 'Export\ExportFileController', [
     'only' => ['show', 'destroy'],
