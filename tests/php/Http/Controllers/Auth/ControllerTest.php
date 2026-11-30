@@ -5,7 +5,6 @@ namespace Biigle\Tests\Http\Controllers\Auth;
 use Auth;
 use Biigle\Http\Controllers\Auth\VerificationController;
 use Biigle\Tests\UserTest;
-use Biigle\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Notification;
 use Session;
@@ -18,7 +17,6 @@ class ControllerTest extends TestCase
     public function setUp(): void
     {
         parent::setUp();
-        config(['biigle.email_verification' => false]);
         // enable XSRF tokens
         Session::start();
     }
@@ -135,7 +133,6 @@ class ControllerTest extends TestCase
 
     public function testEmailVerificationResendIsRateLimited()
     {
-        config(['biigle.email_verification' => true]);
         Notification::fake();
         $user = UserTest::create(['email_verified_at' => null]);
         $this->actingAs($user);
@@ -153,7 +150,6 @@ class ControllerTest extends TestCase
 
     public function testEmailVerificationResendFailureIsReportedAndRateLimited()
     {
-        config(['biigle.email_verification' => true]);
         Notification::shouldReceive('send')->once()->andThrow(new TransportException('Mail server unavailable'));
         $user = UserTest::create(['email_verified_at' => null]);
         $this->actingAs($user);
@@ -170,7 +166,6 @@ class ControllerTest extends TestCase
 
     public function testEmailVerificationRequiresAuthentication()
     {
-        config(['biigle.email_verification' => true]);
         $user = UserTest::create(['email_verified_at' => null]);
         $url = URL::temporarySignedRoute('verification.verify', now()->addHour(), [
             'id' => $user->id,
@@ -185,7 +180,7 @@ class ControllerTest extends TestCase
 
     public function testEmailVerificationIsDisabledInOfflineMode()
     {
-        config(['biigle.email_verification' => true, 'biigle.offline_mode' => true]);
+        config(['biigle.offline_mode' => true]);
         $user = UserTest::create(['email_verified_at' => null]);
         $this->actingAs($user);
         $url = URL::temporarySignedRoute('verification.verify', now()->addHour(), [
@@ -199,7 +194,7 @@ class ControllerTest extends TestCase
 
     public function testEmailVerificationResendIsDisabledInOfflineMode()
     {
-        config(['biigle.email_verification' => true, 'biigle.offline_mode' => true]);
+        config(['biigle.offline_mode' => true]);
         Notification::fake();
         $user = UserTest::create(['email_verified_at' => null]);
         $this->actingAs($user);
@@ -210,7 +205,6 @@ class ControllerTest extends TestCase
 
     public function testEmailVerificationRequiresMatchingAuthenticatedUser()
     {
-        config(['biigle.email_verification' => true]);
         $user = UserTest::create(['email_verified_at' => null]);
         $this->actingAs(UserTest::create());
 
@@ -225,7 +219,6 @@ class ControllerTest extends TestCase
 
     public function testEmailVerificationWhileAuthenticatedShowsAllOutcomes()
     {
-        config(['biigle.email_verification' => true]);
         $user = UserTest::create(['email_verified_at' => null]);
         $this->actingAs($user);
 
@@ -278,7 +271,6 @@ class ControllerTest extends TestCase
 
     public function testEmailVerificationRejectsLinkAfterEmailChangesDuringRequest()
     {
-        config(['biigle.email_verification' => true]);
         $user = UserTest::create(['email' => 'old@example.com', 'email_verified_at' => null]);
         $staleUser = clone $user;
         $url = URL::temporarySignedRoute('verification.verify', now()->addHour(), [
