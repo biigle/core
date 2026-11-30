@@ -5,7 +5,7 @@
         :feature="feature"
         :line-source="lineSource"
         :map="map"
-        :style="{opacity: opacity}"
+        :style="tooltipStyle"
         ></persistent-label-tooltip>
 </template>
 
@@ -47,6 +47,13 @@ export default {
     computed: {
         activeSource() {
             return this.mode === LABEL_TOOLTIP_MODES.ALWAYS ? this.annotationSource : null;
+        },
+        tooltipStyle() {
+            return {
+                opacity: this.opacity,
+                // Fully transparent tooltips must not capture mouse events on the map.
+                visibility: this.opacity > 0 ? null : 'hidden',
+            };
         },
         visibleFeatures() {
             return this.features.filter(feature => {

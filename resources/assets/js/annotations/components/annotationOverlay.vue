@@ -76,7 +76,6 @@ export default {
             dragging: false,
             dragStartMousePosition: [0, 0],
             dragStartOverlayOffset: [0, 0],
-            geometryUpdatePending: false,
             isUnmounting: false,
             wasDragged: false,
         };
@@ -303,6 +302,8 @@ export default {
     created() {
         // Listener keys reference OpenLayers objects and must not become reactive.
         this.listenerKeys = [];
+        // This changes on every geometry update and must not trigger reactivity.
+        this.geometryUpdatePending = false;
     },
     mounted() {
         this.createOverlay();
