@@ -21,6 +21,7 @@ class PromoteUserAfterEmailVerification
             return;
         }
 
+        // Use the same row lock as approval so promotion sees its persisted state.
         $promotedUser = DB::transaction(function () use ($user): ?User {
             $user = User::lockForUpdate()->find($user->getKey());
             if (

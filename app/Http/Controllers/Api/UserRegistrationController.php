@@ -41,6 +41,8 @@ class UserRegistrationController extends Controller
             abort(Response::HTTP_NOT_FOUND);
         }
 
+        // Prevent a race between verification and user confirmation, otherwise a user could stay a guest and
+        // be verified and confirmed
         [$user, $isPromoted] = DB::transaction(function () use ($id) {
             $user = User::where('role', Role::GUEST)
                 ->lockForUpdate()
