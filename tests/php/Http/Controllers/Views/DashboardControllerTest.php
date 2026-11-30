@@ -36,6 +36,7 @@ class DashboardControllerTest extends TestCase
 
         $this->actingAs($user)->get('/')
             ->assertOk()
+            ->assertSee('Please verify your email address to unlock all features.')
             ->assertSee($user->email)
             ->assertSee(route('settings-account'))
             ->assertSee(route('verification.resend'));
@@ -52,6 +53,7 @@ class DashboardControllerTest extends TestCase
         $this->actingAs($user)->get('/')
             ->assertOk()
             ->assertSee('Please verify your email address')
+            ->assertDontSee('to unlock all features')
             ->assertSee(route('verification.resend'));
     }
 

@@ -34,7 +34,7 @@
         <div class="row">
             <div class="col-xs-12">
                 <p class="text-info text-center">
-                    Please verify your email address@if ($user->role === \Biigle\Enums\Role::GUEST) to unlock all features@endif. Check your inbox and spam folder for a verification email sent to <strong>{{ $user->email }}</strong>, or <a href="{{ route('settings-account') }}">change your email address</a>.
+                    Please verify your email address{{ $user->role === \Biigle\Enums\Role::GUEST ? ' to unlock all features' : '' }}. Check your inbox and spam folder for a verification email sent to <strong>{{ $user->email }}</strong>, or <a href="{{ route('settings-account') }}">change your email address</a>.
                 </p>
                 <form method="POST" action="{{ route('verification.resend') }}" class="text-center">
                     @csrf
