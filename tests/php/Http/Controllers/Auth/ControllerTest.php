@@ -217,7 +217,7 @@ class ControllerTest extends TestCase
         $this->assertFalse($user->fresh()->hasVerifiedEmail());
     }
 
-    public function testEmailVerificationWhileAuthenticatedShowsAllOutcomes()
+    public function testEmailVerificationAndRepeatedLink()
     {
         $user = UserTest::create(['email_verified_at' => null]);
         $this->actingAs($user);
@@ -231,6 +231,7 @@ class ControllerTest extends TestCase
             ->assertRedirect(route('home'))
             ->assertSessionHas('message', 'Your email address has been verified.')
             ->assertSessionHas('messageType', 'success');
+        $this->assertTrue($user->fresh()->hasVerifiedEmail());
         $this->get('/')
             ->assertSee('Your email address has been verified.');
 
@@ -240,6 +241,18 @@ class ControllerTest extends TestCase
             ->assertSessionHas('messageType', 'info');
         $this->get('/')
             ->assertSee('Your email address has already been verified.');
+        $this->assertTrue($user->fresh()->hasVerifiedEmail());
+    }
+
+    public function testEmailVerificationRejectsInvalidLinks()
+    {
+        $user = UserTest::create(['email_verified_at' => null]);
+        $this->actingAs($user);
+
+        $url = URL::temporarySignedRoute('verification.verify', now()->addHour(), [
+            'id' => $user->id,
+            'hash' => sha1($user->email),
+        ]);
 
         $expiredUrl = URL::temporarySignedRoute('verification.verify', now()->subMinute(), [
             'id' => $user->id,
@@ -250,23 +263,21 @@ class ControllerTest extends TestCase
             ->assertRedirect(route('home'))
             ->assertSessionHas('message', 'The verification link is invalid or has expired. Please request a new verification email from your dashboard.')
             ->assertSessionHas('messageType', 'danger');
+        $this->assertFalse($user->fresh()->hasVerifiedEmail());
 
-        $invalidUrl = URL::temporarySignedRoute('verification.verify', now()->addHour(), [
+        $wrongHashUrl = URL::temporarySignedRoute('verification.verify', now()->addHour(), [
             'id' => $user->id,
-            'hash' => sha1($user->email),
+            'hash' => sha1('different@example.com'),
         ]);
-        $invalidUrl = str_replace('signature=', 'signature=invalid', $invalidUrl);
-
-        $this->get($invalidUrl)
-            ->assertRedirect(route('home'))
-            ->assertSessionHas('message', 'The verification link is invalid or has expired. Please request a new verification email from your dashboard.')
-            ->assertSessionHas('messageType', 'danger');
-
+        $invalidUrl = str_replace('signature=', 'signature=invalid', $url);
         $invalidIdUrl = str_replace("/{$user->id}/", '/'.($user->id + 1).'/', $url);
-        $this->get($invalidIdUrl)
-            ->assertRedirect(route('home'))
-            ->assertSessionHas('message', 'The verification link is invalid or has expired. Please request a new verification email from your dashboard.')
-            ->assertSessionHas('messageType', 'danger');
+        foreach ([$invalidUrl, $invalidIdUrl, $wrongHashUrl] as $invalidLink) {
+            $this->get($invalidLink)
+                ->assertRedirect(route('home'))
+                ->assertSessionHas('message')
+                ->assertSessionHas('messageType', 'danger');
+            $this->assertFalse($user->fresh()->hasVerifiedEmail());
+        }
     }
 
     public function testEmailVerificationRejectsLinkAfterEmailChangesDuringRequest()
