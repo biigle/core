@@ -26,12 +26,15 @@ class VerificationController extends Controller
         if (config('biigle.offline_mode')) {
             abort(404);
         }
+
         $user = $request->user();
         if (!$request->hasValidSignature()) {
             return $this->invalidVerificationLinkResponse();
         } elseif ((string) $request->route('id') !== (string) $user->getKey()) {
             abort(403);
         }
+
+        // Prevent race conditions between confirmation and verification
         [$user, $alreadyVerified] = DB::transaction(function () use ($request) {
             $user = User::lockForUpdate()->findOrFail($request->route('id'));
             if (!hash_equals(sha1($user->getEmailForVerification()), (string) $request->route('hash'))) {
@@ -42,11 +45,13 @@ class VerificationController extends Controller
             $user->markEmailAsVerified();
             return [$user, false];
         });
+
         if (!$user) {
             return $this->invalidVerificationLinkResponse();
         } elseif ($alreadyVerified) {
             return $this->verificationResponse('Your email address has already been verified.', 'info');
         }
+
         event(new Verified($user));
         return $this->verificationResponse('Your email address has been verified.', 'success');
     }
