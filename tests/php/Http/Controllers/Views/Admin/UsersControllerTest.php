@@ -55,7 +55,6 @@ class UsersControllerTest extends TestCase
 
     public function testGetShowsUnverifiedStatusAndActivity()
     {
-        config(['biigle.email_verification' => true]);
         $loginAt = now()->subDay();
         $user = UserTest::create([
             'email' => 'unverified@user.com',

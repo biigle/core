@@ -28,7 +28,6 @@ class DashboardControllerTest extends TestCase
 
     public function testDashboardShowsEmailVerificationNotice()
     {
-        config(['biigle.email_verification' => true]);
         $user = UserTest::create([
             'role' => Role::GUEST,
             'email_verified_at' => null,
@@ -44,7 +43,6 @@ class DashboardControllerTest extends TestCase
 
     public function testDashboardShowsEmailVerificationNoticeForUnverifiedEditor()
     {
-        config(['biigle.email_verification' => true]);
         $user = UserTest::create([
             'role' => Role::EDITOR,
             'email_verified_at' => null,
@@ -59,11 +57,6 @@ class DashboardControllerTest extends TestCase
 
     public function testRouteAccessDependsOnRoleInsteadOfRegistrationStatus()
     {
-        config([
-            'biigle.email_verification' => true,
-            'biigle.user_registration_confirmation' => true,
-        ]);
-
         $this->get('settings/profile')->assertRedirect('login');
 
         foreach ([Role::GUEST, Role::EDITOR, Role::ADMIN] as $role) {
@@ -80,10 +73,6 @@ class DashboardControllerTest extends TestCase
 
     public function testDashboardShowsAdminConfirmationNoticeAfterVerification()
     {
-        config([
-            'biigle.email_verification' => true,
-            'biigle.user_registration_confirmation' => true,
-        ]);
         $user = UserTest::create([
             'role' => Role::GUEST,
             'email_verified_at' => now(),
@@ -97,10 +86,6 @@ class DashboardControllerTest extends TestCase
 
     public function testDashboardHidesAdminConfirmationNoticeAfterApproval()
     {
-        config([
-            'biigle.email_verification' => true,
-            'biigle.user_registration_confirmation' => true,
-        ]);
         $user = UserTest::create([
             'role' => Role::GUEST,
             'email_verified_at' => null,
@@ -116,10 +101,6 @@ class DashboardControllerTest extends TestCase
 
     public function testDashboardShowsBothRegistrationNoticesInOrder()
     {
-        config([
-            'biigle.email_verification' => true,
-            'biigle.user_registration_confirmation' => true,
-        ]);
         $user = UserTest::create([
             'role' => Role::GUEST,
             'email_verified_at' => null,

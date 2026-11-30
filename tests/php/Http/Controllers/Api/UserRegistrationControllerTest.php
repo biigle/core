@@ -16,10 +16,6 @@ class UserRegistrationControllerTest extends ApiTestCase
     public function testAcceptRegistration()
     {
         Notification::fake();
-        config([
-            'biigle.email_verification' => true,
-            'biigle.user_registration_confirmation' => true,
-        ]);
         $user = UserTest::create(['role' => Role::GUEST, 'email_verified_at' => null]);
         $this->doTestApiRoute('GET', "/api/v1/accept-user-registration/{$user->id}");
 
@@ -50,10 +46,6 @@ class UserRegistrationControllerTest extends ApiTestCase
     public function testVerificationPromotionUsesCurrentPersistedState()
     {
         Notification::fake();
-        config([
-            'biigle.email_verification' => true,
-            'biigle.user_registration_confirmation' => true,
-        ]);
         $user = UserTest::create(['role' => Role::GUEST, 'email_verified_at' => null]);
         $staleEventUser = clone $user;
 
@@ -69,10 +61,6 @@ class UserRegistrationControllerTest extends ApiTestCase
     public function testAcceptRedirectReviewer()
     {
         Notification::fake();
-        config([
-            'biigle.email_verification' => true,
-            'biigle.user_registration_confirmation' => true,
-        ]);
         $user = UserTest::create(['role' => Role::GUEST, 'email_verified_at' => null]);
         $this->beGlobalReviewer();
         $this->get("/api/v1/accept-user-registration/{$user->id}")
@@ -84,10 +72,7 @@ class UserRegistrationControllerTest extends ApiTestCase
     public function testAcceptRedirectAdmin()
     {
         Notification::fake();
-        config([
-            'biigle.email_verification' => false,
-            'biigle.user_registration_confirmation' => true,
-        ]);
+        config(['biigle.email_verification' => false]);
         $user = UserTest::create(['role' => Role::GUEST]);
         $this->beGlobalAdmin();
         $this->get("/api/v1/accept-user-registration/{$user->id}")
@@ -193,7 +178,6 @@ class UserRegistrationControllerTest extends ApiTestCase
     public function testRejectRegistration()
     {
         Notification::fake();
-        config(['biigle.user_registration_confirmation' => true]);
         $user = UserTest::create(['role' => Role::EDITOR]);
         $this->doTestApiRoute('GET', "/api/v1/reject-user-registration/{$user->id}");
 
@@ -216,7 +200,6 @@ class UserRegistrationControllerTest extends ApiTestCase
     public function testRejectRedirectReviewer()
     {
         Notification::fake();
-        config(['biigle.user_registration_confirmation' => true]);
         $user = UserTest::create(['role' => Role::GUEST]);
         $this->beGlobalReviewer();
         $this->get("/api/v1/reject-user-registration/{$user->id}")
@@ -226,7 +209,6 @@ class UserRegistrationControllerTest extends ApiTestCase
     public function testRejectRedirectAdmin()
     {
         Notification::fake();
-        config(['biigle.user_registration_confirmation' => true]);
         $user = UserTest::create(['role' => Role::GUEST]);
         $this->beGlobalAdmin();
         $this->get("/api/v1/reject-user-registration/{$user->id}")

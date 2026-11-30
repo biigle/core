@@ -19,6 +19,12 @@ class TestCase extends BaseTestCase
     {
         parent::setUp();
 
+        config([
+            'biigle.offline_mode' => false,
+            'biigle.email_verification' => true,
+            'biigle.user_registration_confirmation' => true,
+        ]);
+
         // Don't execute queued jobs
         Queue::fake();
 
