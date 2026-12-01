@@ -109,17 +109,6 @@ export default class Annotation {
         }
     }
 
-    get gapRanges() {
-        let ranges = [];
-        this.frames.map(function (value, index, frames) {
-            if (value === null) {
-                ranges.push([frames[index - 1], frames[index + 1]]);
-            }
-        });
-
-        return ranges;
-    }
-
     get isSelected() {
         return this.selected !== false;
     }
@@ -304,13 +293,9 @@ export default class Annotation {
             return false;
         }
 
-        for (let i = this.gapRanges.length - 1; i >= 0; i--) {
-            if (rtp(this.gapRanges[i][0]) < time && rtp(this.gapRanges[i][1]) > time) {
-                return true;
-            }
-        }
-
-        return false;
+        // Segments and gaps partition [startFrame, endFrame] and the boundary frames
+        // belong to the segments.
+        return !this.segments.some(([from, to]) => rtp(from) <= time && time <= rtp(to));
     }
 
     overlapsTime(other) {
