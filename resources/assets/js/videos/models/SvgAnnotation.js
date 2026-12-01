@@ -26,6 +26,9 @@ export default class SvgAnnotation {
         this.annotation = args.annotation;
         this.color = args.label.color || '000000';
         this.svg = args.svg;
+        // All elements are drawn into one group so the annotation can be moved or
+        // removed with a single DOM operation.
+        this.group = this.svg.group();
         this.xFactor = args.xFactor;
         this.onSelect = args.onSelect;
         this.onDeselect = args.onDeselect;
@@ -37,6 +40,9 @@ export default class SvgAnnotation {
         this.segments = [];
         this.gaps = [];
         this.keyframes = [];
+        // Keyframes are invisible with high compactness. They are only created when
+        // they become visible, as annotations can have many keyframes.
+        this.pendingKeyframes = [];
         this.borders = [];
         this.annotationBorder = undefined;
 
@@ -49,12 +55,7 @@ export default class SvgAnnotation {
         }
 
         this.svg = svg;
-        this.segments.forEach(s => s.addTo(this.svg));
-        this.gaps.forEach(g => g.addTo(this.svg));
-        this.borders.forEach(g => g.addTo(this.svg));
-        if (this.compactness !== COMPACTNESS.HIGH) {
-            this.keyframes.forEach(k => k.addTo(this.svg));
-        }
+        this.group.addTo(this.svg);
     }
 
     draw() {
@@ -93,12 +94,6 @@ export default class SvgAnnotation {
             e.stopPropagation();
         }));
 
-        this.keyframes.forEach((k) => k.on('click', (e) => {
-            e.preventDefault();
-            this.onSelect(this.annotation, k.frame, e.shiftKey);
-            e.stopPropagation();
-        }));
-
         // The revision updates on more actions than are relevant here but watching the
         // revision is still much cheaper than deep-watching the frames.
         this.watchers.push(watch(this.annotation._revision, this._redraw.bind(this)));
@@ -121,13 +116,16 @@ export default class SvgAnnotation {
     }
 
     remove() {
-        this.segments.forEach(s => s.remove());
+        this._clear();
+        this.group.remove();
+    }
+
+    _clear() {
+        this.group.clear();
         this.segments = [];
-        this.gaps.forEach(g => g.remove());
         this.gaps = [];
-        this.keyframes.forEach(k => k.remove());
         this.keyframes = [];
-        this.borders.forEach(k => k.remove());
+        this.pendingKeyframes = [];
         this.borders = [];
         this.watchers.forEach(unwatch => unwatch());
         this.watchers = [];
@@ -202,27 +200,32 @@ export default class SvgAnnotation {
     }
 
     _redraw() {
-        this.remove();
+        this._clear();
         this.draw();
     }
 
     _updateTracking(tracking) {
+        const keyframe = this.keyframes.find(k => k.first);
+        // If the keyframe is still pending, it gets the tracking state when it is
+        // created.
+        if (keyframe) {
+            this._setKeyframeTracking(keyframe, tracking);
+        }
+    }
+
+    _setKeyframeTracking(keyframe, tracking) {
         if (tracking) {
-            this.keyframes[0]
+            keyframe
                 .addClass('svg-keyframe--tracking')
-                .add(this.svg.element('title').words('Tracking in progress'));
+                .add(this.group.element('title').words('Tracking in progress'));
         } else {
-            this.keyframes[0]
+            keyframe
                 .removeClass('svg-keyframe--tracking')
                 .clear();
         }
     }
 
     _updateSelected(selected) {
-        if (!this.selectedFill) {
-            this.selectedFill = this._getSelectedFill();
-        }
-
         if (this.annotationBorder) {
             if (selected === false) {
                 this.annotationBorder.removeClass('svg-border--selected');
@@ -232,16 +235,25 @@ export default class SvgAnnotation {
             } else {
                 this.annotationBorder.addClass('svg-border--selected');
                 this.annotationBorder.front();
+                // The border may overlap adjacent annotations of the same lane and
+                // should be drawn on top of them.
+                this.group.front();
             }
         }
 
-        this.keyframes.forEach((k) => {
-            if (k.frame === selected) {
-                k.attr({fill: this.selectedFill}).addClass('svg-keyframe--selected');
-            } else if (k.hasClass('svg-keyframe--selected')) {
-                k.attr({fill: this.fill}).removeClass('svg-keyframe--selected');
+        this.keyframes.forEach(k => this._setKeyframeSelected(k, selected));
+    }
+
+    _setKeyframeSelected(keyframe, selected) {
+        if (keyframe.frame === selected) {
+            if (!this.selectedFill) {
+                this.selectedFill = this._getSelectedFill();
             }
-        })
+
+            keyframe.attr({fill: this.selectedFill}).addClass('svg-keyframe--selected');
+        } else if (keyframe.hasClass('svg-keyframe--selected')) {
+            keyframe.attr({fill: this.fill}).removeClass('svg-keyframe--selected');
+        }
     }
 
     _drawBorder(strokeWidth) {
@@ -250,7 +262,7 @@ export default class SvgAnnotation {
         const lastFrame = this.annotation.frames[this.annotation.frames.length - 1];
         const minWidth = this.compactness !== COMPACTNESS.LOW ? KEYFRAME_COMPACT_WIDTH : KEYFRAME_WIDTH;
         let width = Math.max((lastFrame - firstFrame) * this.xFactor, minWidth) - strokeWidth;
-        const rect = this.svg.rect(width, KEYFRAME_HEIGHT - strokeWidth).attr({
+        const rect = this.group.rect(width, KEYFRAME_HEIGHT - strokeWidth).attr({
             x: firstFrame * this.xFactor + strokeWidth / 2,
             y: strokeWidth / 2,
             rx: BORDER_RADIUS,
@@ -271,7 +283,7 @@ export default class SvgAnnotation {
 
         // This is an invisible "segment" of the pattern to allow click events in this
         // area, too.
-        const rect = this.svg.rect((lastFrame - firstFrame) * this.xFactor, KEYFRAME_HEIGHT).attr({
+        const rect = this.group.rect((lastFrame - firstFrame) * this.xFactor, KEYFRAME_HEIGHT).attr({
             x: firstFrame * this.xFactor,
             y: 0,
             fill: 'transparent',
@@ -283,7 +295,7 @@ export default class SvgAnnotation {
         rect.back();
         this.segments.push(rect);
 
-        const line = this.svg
+        const line = this.group
             .line(firstFrame * this.xFactor, KEYFRAME_HEIGHT / 2, lastFrame * this.xFactor, KEYFRAME_HEIGHT / 2)
             .attr({
                 stroke: '#' + this.color,
@@ -304,7 +316,7 @@ export default class SvgAnnotation {
 
             let width = Math.max((lastFrame - firstFrame) * this.xFactor, KEYFRAME_COMPACT_WIDTH);
 
-            const rect = this.svg.rect(width, KEYFRAME_HEIGHT).attr({
+            const rect = this.group.rect(width, KEYFRAME_HEIGHT).attr({
                 x: firstFrame * this.xFactor,
                 y: 0,
                 fill: this.fill,
@@ -323,29 +335,54 @@ export default class SvgAnnotation {
     }
 
     _drawKeyframe(frame, last, singleAfterGap) {
+        const data = {
+            frame: frame,
+            last: last,
+            singleAfterGap: singleAfterGap,
+            first: this.keyframes.length === 0 && this.pendingKeyframes.length === 0,
+        };
+
+        if (!singleAfterGap && this.compactness === COMPACTNESS.HIGH) {
+            this.pendingKeyframes.push(data);
+        } else {
+            this._createKeyframe(data);
+        }
+    }
+
+    _createKeyframe(data) {
         let width = this.compactness === COMPACTNESS.LOW ? KEYFRAME_WIDTH : KEYFRAME_COMPACT_WIDTH;
         let rect = this.compactness === COMPACTNESS.LOW ? this.keyframeRects.default : this.keyframeRects.compact;
-        let x = frame * this.xFactor;
+        let x = data.frame * this.xFactor;
 
-        if (last || singleAfterGap) {
+        if (data.last || data.singleAfterGap) {
             x -= width;
         }
 
         // Prevent overflow.
         x = Math.min(x, this.svg.root().width() - width);
 
-        const keyframe = this.svg.use(rect)
+        const keyframe = this.group.use(rect)
             .move(x, 0)
             .fill(this.fill)
             .addClass('svg-annotation-selectable svg-keyframe');
 
-        if (!singleAfterGap && this.compactness === COMPACTNESS.HIGH) {
-            keyframe.remove();
-        }
+        keyframe.frame = data.frame;
+        keyframe.last = data.last;
+        keyframe.singleAfterGap = data.singleAfterGap;
+        keyframe.first = data.first;
 
-        keyframe.frame = frame;
-        keyframe.last = last;
-        keyframe.singleAfterGap = singleAfterGap;
+        keyframe.on('click', (e) => {
+            e.preventDefault();
+            this.onSelect(this.annotation, keyframe.frame, e.shiftKey);
+            e.stopPropagation();
+        });
+
+        // Keyframes may be created long after the annotation was drawn so they need
+        // to get the current state.
+        this._setKeyframeSelected(keyframe, this.annotation.selected);
+        if (keyframe.first && this.annotation.tracking) {
+            this._setKeyframeTracking(keyframe, true);
+        }
 
         this.keyframes.push(keyframe);
     }
@@ -353,14 +390,18 @@ export default class SvgAnnotation {
     _updateCompactness() {
         const newCompactness = this._getCompactness();
 
-        if (newCompactness !== this.compactness) {
-            this.compactness = newCompactness;
+        if (newCompactness === this.compactness) {
+            return;
+        }
 
-            if (newCompactness === COMPACTNESS.HIGH) {
-                this.keyframes.filter(k => !k.singleAfterGap).forEach(k => k.remove());
-            } else {
-                this.keyframes.filter(k => !k.singleAfterGap).forEach(k => this.svg.add(k));
-            }
+        this.compactness = newCompactness;
+
+        if (newCompactness === COMPACTNESS.HIGH) {
+            this.keyframes.filter(k => !k.singleAfterGap).forEach(k => k.remove());
+        } else {
+            this.keyframes.filter(k => !k.singleAfterGap).forEach(k => this.group.add(k));
+            this.pendingKeyframes.forEach(data => this._createKeyframe(data));
+            this.pendingKeyframes = [];
         }
     }
 
