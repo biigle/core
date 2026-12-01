@@ -169,7 +169,8 @@ export default class Annotation {
             return [];
         }
 
-        let frames = this.frames;
+        // Iterating the raw array avoids a reactive getter call for each element.
+        const frames = toRaw(this.frames);
         let i = frames.length - 1;
 
         if (i === 0) {
