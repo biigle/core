@@ -338,7 +338,7 @@ export default {
                     return;
                 }
 
-                annotation.segments.forEach(([from, to]) => {
+                annotation.timeSegments.forEach(([from, to]) => {
                     events.push([this.roundTime(from), 1], [this.roundTime(to), -1]);
                 });
             });

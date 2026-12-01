@@ -32,12 +32,12 @@ export default class Annotation {
         // annotation tracks. If we just take the refs from this.frames naively, this triggers
         // a huge cascade of Vue getters and produces a significant lag starting with a couple
         // of thousand annotations. The watcher eliminates this inefficiency.
-        // The same applies to the segments that are used to compute the MaxN of the
+        // The same applies to the time segments that are used to compute the MaxN of the
         // timeline annotation tracks.
         watch(this._revision, () => {
             this.startFrame = this.frames[0];
             this.endFrame = this.frames[this.frames.length - 1];
-            this.segments = this._getSegments();
+            this.timeSegments = this._getTimeSegments();
         }, { immediate: true });
     }
 
@@ -295,7 +295,7 @@ export default class Annotation {
 
         // Segments and gaps partition [startFrame, endFrame] and the boundary frames
         // belong to the segments.
-        return !this.segments.some(([from, to]) => rtp(from) <= time && time <= rtp(to));
+        return !this.timeSegments.some(([from, to]) => rtp(from) <= time && time <= rtp(to));
     }
 
     overlapsTime(other) {
@@ -429,7 +429,7 @@ export default class Annotation {
         return VideoAnnotationApi.delete({id: this.id});
     }
 
-    _getSegments() {
+    _getTimeSegments() {
         // Iterating the raw array avoids a reactive getter call for each element.
         const frames = toRaw(this.frames);
         if (frames.length === 0) {
