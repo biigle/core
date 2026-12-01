@@ -99,7 +99,9 @@ export default class SvgAnnotation {
             e.stopPropagation();
         }));
 
-        this.watchers.push(watch(this.annotation._frames, this._redraw.bind(this), {deep: true}));
+        // The revision updates on more actions than are relevant here but watching the
+        // revision is still much cheaper than deep-watching the frames.
+        this.watchers.push(watch(this.annotation._revision, this._redraw.bind(this)));
         this.watchers.push(watch(this.annotation._selected, this._updateSelected.bind(this)));
         this.watchers.push(watch(this.annotation._tracking, this._updateTracking.bind(this)));
 

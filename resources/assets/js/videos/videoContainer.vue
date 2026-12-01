@@ -349,10 +349,7 @@ export default {
             // Catch an edge case where the time of the last key frame is greater than
             // the actual video duration.
             // See: https://github.com/biigle/core/issues/305
-            let frameCount = pendingAnnotation.frames.length;
-            if (this.videoDuration > 0 && frameCount > 0 && pendingAnnotation.frames[frameCount - 1] > this.videoDuration) {
-                pendingAnnotation.frames[frameCount - 1] = this.videoDuration;
-            }
+            pendingAnnotation.clampToDuration(this.videoDuration);
 
             let newAnnotation = {
                 points: pendingAnnotation.points,
