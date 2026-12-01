@@ -329,30 +329,18 @@ export default {
             return lanes;
         },
         getAnnotationTrackMaxN(annotations) {
-            // Sweep line over the continuous segments of all annotations. A gap (null
-            // in the frames array) splits an annotation into separate segments.
+            // Sweep line over the continuous segments of all annotations.
             const events = [];
-            const addSegment = (from, to) => {
-                events.push([this.roundTime(from), 1], [this.roundTime(to), -1]);
-            };
 
             annotations.forEach((annotation) => {
-                const frames = annotation.frames;
                 // Pending annotations are not counted.
-                if (annotation.pending || frames.length === 0) {
+                if (annotation.pending) {
                     return;
                 }
 
-                let start = frames[0];
-                for (let i = 1; i < frames.length; i++) {
-                    if (frames[i] === null) {
-                        addSegment(start, frames[i - 1]);
-                        start = frames[i + 1];
-                        i += 1;
-                    }
-                }
-
-                addSegment(start, frames[frames.length - 1]);
+                annotation.segments.forEach(([from, to]) => {
+                    events.push([this.roundTime(from), 1], [this.roundTime(to), -1]);
+                });
             });
 
             // At the same time, process starts before ends. An annotation is still

@@ -2,7 +2,7 @@ import Messages from '@/core/messages/store.js';
 import VideoAnnotationApi from '../api/videoAnnotations.js';
 import {getRoundToPrecision} from '../utils.js';
 import {interpolate} from 'polymorph-js';
-import {ref, watch} from 'vue';
+import {ref, toRaw, watch} from 'vue';
 
 let SHAPE_CACHE;
 let PENDING_ID_COUNTER = 0;
@@ -32,9 +32,12 @@ export default class Annotation {
         // annotation tracks. If we just take the refs from this.frames naively, this triggers
         // a huge cascade of Vue getters and produces a significant lag starting with a couple
         // of thousand annotations. The watcher eliminates this inefficiency.
+        // The same applies to the segments that are used to compute the MaxN of the
+        // timeline annotation tracks.
         watch(this._revision, () => {
             this.startFrame = this.frames[0];
             this.endFrame = this.frames[this.frames.length - 1];
+            this.segments = this._getSegments();
         }, { immediate: true });
     }
 
@@ -439,5 +442,28 @@ export default class Annotation {
 
     delete() {
         return VideoAnnotationApi.delete({id: this.id});
+    }
+
+    _getSegments() {
+        // Iterating the raw array avoids a reactive getter call for each element.
+        const frames = toRaw(this.frames);
+        if (frames.length === 0) {
+            return [];
+        }
+
+        const segments = [];
+        let start = frames[0];
+        for (let i = 1; i < frames.length; i++) {
+            // A gap splits an annotation into separate segments.
+            if (frames[i] === null) {
+                segments.push([start, frames[i - 1]]);
+                start = frames[i + 1];
+                i += 1;
+            }
+        }
+
+        segments.push([start, frames[frames.length - 1]]);
+
+        return segments;
     }
 }
