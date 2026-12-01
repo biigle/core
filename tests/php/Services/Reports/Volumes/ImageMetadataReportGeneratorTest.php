@@ -9,7 +9,7 @@ use TestCase;
 
 class ImageMetadataReportGeneratorTest extends TestCase
 {
-    private $columns = [
+    private const COLUMNS = [
         'image_id',
         'uuid',
         'volume_id',
@@ -40,7 +40,7 @@ class ImageMetadataReportGeneratorTest extends TestCase
         $path = (new ImageMetadataReportGenerator)->generate($volume);
         $handle = fopen($path, 'r');
 
-        $this->assertSame($this->columns, fgetcsv($handle));
+        $this->assertSame(self::COLUMNS, fgetcsv($handle));
         $this->assertSame([
             (string) $image->id,
             $image->uuid,
@@ -154,10 +154,12 @@ class ImageMetadataReportGeneratorTest extends TestCase
         $path = (new ImageMetadataReportGenerator)->generate($volume);
         $handle = fopen($path, 'r');
         fgetcsv($handle);
+        $areaIndex = array_search('area', self::COLUMNS, true);
+        $this->assertNotFalse($areaIndex);
         $areas = [
-            fgetcsv($handle)[15],
-            fgetcsv($handle)[15],
-            fgetcsv($handle)[15],
+            fgetcsv($handle)[$areaIndex],
+            fgetcsv($handle)[$areaIndex],
+            fgetcsv($handle)[$areaIndex],
         ];
 
         $this->assertSame(['5.1', '6.2', ''], $areas);

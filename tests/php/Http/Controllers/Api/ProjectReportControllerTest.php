@@ -9,6 +9,7 @@ use Biigle\Jobs\GenerateReportJob;
 use Biigle\Modules\MetadataIfdo\IfdoParser;
 use Biigle\Tests\ImageTest;
 use Biigle\Tests\LabelTest;
+use Biigle\Tests\VolumeTest;
 use Biigle\Volume;
 use Cache;
 use Queue;
@@ -16,6 +17,30 @@ use Storage;
 
 class ProjectReportControllerTest extends ApiTestCase
 {
+    private const IMAGE_REPORT_TYPES = [
+        ReportType::IMAGE_ANNOTATIONS_AREA,
+        ReportType::IMAGE_ANNOTATIONS_BASIC,
+        ReportType::IMAGE_ANNOTATIONS_CSV,
+        ReportType::IMAGE_ANNOTATIONS_EXTENDED,
+        ReportType::IMAGE_ANNOTATIONS_COCO,
+        ReportType::IMAGE_ANNOTATIONS_FULL,
+        ReportType::IMAGE_ANNOTATIONS_ABUNDANCE,
+        ReportType::IMAGE_ANNOTATIONS_IMAGE_LOCATION,
+        ReportType::IMAGE_ANNOTATIONS_ANNOTATION_LOCATION,
+        ReportType::IMAGE_LABELS_BASIC,
+        ReportType::IMAGE_LABELS_CSV,
+        ReportType::IMAGE_LABELS_IMAGE_LOCATION,
+        ReportType::IMAGE_METADATA,
+        ReportType::IMAGE_IFDO,
+    ];
+
+    private const VIDEO_REPORT_TYPES = [
+        ReportType::VIDEO_ANNOTATIONS_CSV,
+        ReportType::VIDEO_LABELS_CSV,
+        ReportType::VIDEO_METADATA,
+        ReportType::VIDEO_IFDO,
+    ];
+
     public function testStore()
     {
         $projectId = $this->project()->id;
@@ -98,71 +123,58 @@ class ProjectReportControllerTest extends ApiTestCase
 
             return true;
         });
-
-        $this->json('POST', "api/v1/projects/{$projectId}/reports", [
-            'type' => ReportType::VIDEO_METADATA->value,
-        ])->assertStatus(201);
     }
 
-    public function testStoreNoVideoVolumes()
+    public function testStoreReportTypesForImageProject()
     {
         $projectId = $this->project()->id;
-        $this->volume(['media_type' => MediaType::IMAGE]);
-
-        $types = [
-            ReportType::VIDEO_ANNOTATIONS_CSV->value,
-            ReportType::VIDEO_LABELS_CSV->value,
-            ReportType::VIDEO_METADATA->value,
-            ReportType::VIDEO_IFDO->value,
-        ];
-
+        $this->createImageVolumeWithReportPrerequisites();
         $this->beGuest();
-        foreach ($types as $typeId) {
+
+        foreach (self::IMAGE_REPORT_TYPES as $type) {
             $this->json('POST', "api/v1/projects/{$projectId}/reports", [
-                'type' => $typeId,
+                'type' => $type->value,
+            ])->assertStatus(201);
+        }
+
+        foreach (self::VIDEO_REPORT_TYPES as $type) {
+            $this->json('POST', "api/v1/projects/{$projectId}/reports", [
+                'type' => $type->value,
             ])->assertStatus(422);
         }
     }
 
-    public function testStoreNoImageVolumes()
+    public function testStoreReportTypesForVideoProject()
     {
         $projectId = $this->project()->id;
-        $this->volume(['media_type' => MediaType::VIDEO]);
-
-        $types = [
-            ReportType::IMAGE_ANNOTATIONS_AREA->value,
-            ReportType::IMAGE_ANNOTATIONS_BASIC->value,
-            ReportType::IMAGE_ANNOTATIONS_CSV->value,
-            ReportType::IMAGE_ANNOTATIONS_EXTENDED->value,
-            ReportType::IMAGE_ANNOTATIONS_COCO->value,
-            ReportType::IMAGE_ANNOTATIONS_FULL->value,
-            ReportType::IMAGE_ANNOTATIONS_ABUNDANCE->value,
-            ReportType::IMAGE_ANNOTATIONS_IMAGE_LOCATION->value,
-            ReportType::IMAGE_ANNOTATIONS_ANNOTATION_LOCATION->value,
-            ReportType::IMAGE_LABELS_BASIC->value,
-            ReportType::IMAGE_LABELS_CSV->value,
-            ReportType::IMAGE_LABELS_IMAGE_LOCATION->value,
-            ReportType::IMAGE_METADATA->value,
-            ReportType::IMAGE_IFDO->value,
-        ];
-
+        $this->createVideoVolumeWithReportPrerequisites();
         $this->beGuest();
-        foreach ($types as $typeId) {
+
+        foreach (self::VIDEO_REPORT_TYPES as $type) {
             $this->json('POST', "api/v1/projects/{$projectId}/reports", [
-                'type' => $typeId,
+                'type' => $type->value,
+            ])->assertStatus(201);
+        }
+
+        foreach (self::IMAGE_REPORT_TYPES as $type) {
+            $this->json('POST', "api/v1/projects/{$projectId}/reports", [
+                'type' => $type->value,
             ])->assertStatus(422);
         }
     }
 
-    public function testStoreImageMetadata()
+    public function testStoreReportTypesForImageAndVideoProject()
     {
         $projectId = $this->project()->id;
-        $this->volume(['media_type' => MediaType::IMAGE]);
+        $this->createImageVolumeWithReportPrerequisites();
+        $this->createVideoVolumeWithReportPrerequisites();
         $this->beGuest();
 
-        $this->postJson("api/v1/projects/{$projectId}/reports", [
-            'type' => ReportType::IMAGE_METADATA->value,
-        ])->assertStatus(201);
+        foreach ([...self::IMAGE_REPORT_TYPES, ...self::VIDEO_REPORT_TYPES] as $type) {
+            $this->json('POST', "api/v1/projects/{$projectId}/reports", [
+                'type' => $type->value,
+            ])->assertStatus(201);
+        }
     }
 
     public function testStoreOnlyLabels()
@@ -370,5 +382,38 @@ class ProjectReportControllerTest extends ApiTestCase
             'type' => $typeId,
         ])->assertStatus(201);
         Queue::assertPushed(GenerateReportJob::class);
+    }
+
+    private function createImageVolumeWithReportPrerequisites()
+    {
+        $volume = $this->volume([
+            'media_type' => MediaType::IMAGE,
+            'metadata_file_path' => 'image-ifdo.json',
+            'metadata_parser' => IfdoParser::class,
+        ]);
+        ImageTest::create([
+            'volume_id' => $volume->id,
+            'lat' => 1,
+            'lng' => 1,
+            'attrs' => [
+                'width' => 1,
+                'height' => 1,
+                'metadata' => [
+                    'yaw' => 90,
+                    'distance_to_ground' => 10,
+                ],
+            ],
+        ]);
+        $volume->flushGeoInfoCache();
+    }
+
+    private function createVideoVolumeWithReportPrerequisites()
+    {
+        $volume = VolumeTest::create([
+            'media_type' => MediaType::VIDEO,
+            'metadata_file_path' => 'video-ifdo.json',
+            'metadata_parser' => IfdoParser::class,
+        ]);
+        $this->project()->volumes()->attach($volume);
     }
 }

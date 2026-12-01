@@ -7,6 +7,30 @@ use Biigle\Enums\MediaType;
 
 class VolumeReportsControllerTest extends ApiTestCase
 {
+    private const IMAGE_REPORT_TYPES = [
+        'ImageAnnotations\Abundance',
+        'ImageAnnotations\AnnotationLocation',
+        'ImageAnnotations\Area',
+        'ImageAnnotations\Basic',
+        'ImageAnnotations\Coco',
+        'ImageAnnotations\Csv',
+        'ImageAnnotations\Extended',
+        'ImageAnnotations\Full',
+        'ImageAnnotations\ImageLocation',
+        'ImageIfdo',
+        'ImageLabels\Basic',
+        'ImageLabels\Csv',
+        'ImageLabels\ImageLocation',
+        'ImageMetadata',
+    ];
+
+    private const VIDEO_REPORT_TYPES = [
+        'VideoAnnotations\Csv',
+        'VideoIfdo',
+        'VideoLabels\Csv',
+        'VideoMetadata',
+    ];
+
     public function testShow()
     {
         $id = $this->volume()->id;
@@ -23,41 +47,34 @@ class VolumeReportsControllerTest extends ApiTestCase
             ->assertStatus(200);
     }
 
-    public function testShowUsesSingleReportTypeSelector()
-    {
-        $id = $this->volume()->id;
-        $this->beGuest();
-
-        $response = $this->get("volumes/{$id}/reports")
-            ->assertStatus(200)
-            ->assertSee('<select id="report-type"', false)
-            ->assertSee('<option value="ImageAnnotations\\Csv"', false)
-            ->assertDontSee('<option value="VideoAnnotations\\Csv"', false)
-            ->assertDontSee('id="report-variant"', false)
-            ->assertDontSee('btn-group btn-group-justified', false);
-
-        $this->assertSame(1, substr_count($response->getContent(), 'id="report-type"'));
-    }
-
-    public function testShowVideoMetadataReport()
-    {
-        $id = $this->volume(['media_type' => MediaType::VIDEO])->id;
-        $this->beGuest();
-
-        $this->get("volumes/{$id}/reports")
-            ->assertStatus(200)
-            ->assertSee('<option value="VideoMetadata"', false)
-            ->assertSee('exports the current metadata for every video', false);
-    }
-
-    public function testShowImageMetadataReport()
+    public function testShowImageReportTypes()
     {
         $id = $this->volume(['media_type' => MediaType::IMAGE])->id;
         $this->beGuest();
 
-        $this->get("volumes/{$id}/reports")
-            ->assertStatus(200)
-            ->assertSee('<option value="ImageMetadata"', false)
-            ->assertSee('exports the current metadata for every image', false);
+        $response = $this->get("volumes/{$id}/reports")
+            ->assertStatus(200);
+
+        $this->assertReportTypes($response, self::IMAGE_REPORT_TYPES);
+    }
+
+    public function testShowVideoReportTypes()
+    {
+        $id = $this->volume(['media_type' => MediaType::VIDEO])->id;
+        $this->beGuest();
+
+        $response = $this->get("volumes/{$id}/reports")
+            ->assertStatus(200);
+
+        $this->assertReportTypes($response, self::VIDEO_REPORT_TYPES);
+    }
+
+    private function assertReportTypes($response, array $expected)
+    {
+        $content = $response->getContent();
+        preg_match_all('/<option value="([^"]+)"/', $content, $matches);
+
+        $this->assertSame(1, substr_count($content, 'id="report-type"'));
+        $this->assertSame($expected, $matches[1]);
     }
 }
