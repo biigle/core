@@ -19,6 +19,7 @@ class TestCase extends BaseTestCase
     {
         parent::setUp();
 
+        // Keep config consistent across tests. Local .env could otherwise set these
         config([
             'biigle.offline_mode' => false,
             'biigle.email_verification' => true,
