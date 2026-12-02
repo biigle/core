@@ -20,7 +20,7 @@ class ProjectLabelTreeController extends Controller
         $this->authorize('access', $project);
 
         $labelTrees = $project->labelTrees()
-            ->select('id', 'name', 'description', 'version_id')
+            ->select('id', 'name', 'icon_name', 'description', 'version_id')
             ->with('version')
             ->get();
 

@@ -41,12 +41,18 @@
         <form v-if="editing" v-cloak class="form-inline label-tree-info-form" v-on:submit.prevent="saveChanges">
             <div class="form-group">
                 <input class="form-control label-tree-name" type="text" title="Label tree name" placeholder="Name" v-model="name"/>
-                <div class="label-tree-icon-picker" role="radiogroup" aria-label="Label tree icon">
-                    <label v-for="icon in icons" :key="icon" class="radio-inline" :title="icon.replace('-', ' ')">
-                        <input type="radio" v-model="iconName" :value="icon" :aria-label="icon.replace('-', ' ')"/>
-                        <i class="fa" :class="'fa-' + icon" aria-hidden="true"></i>
-                    </label>
-                </div>
+                <details class="label-tree-icon-picker" ref="iconPicker">
+                    <summary class="label-tree-icon-picker__button" aria-label="Label tree icon">
+                        <i class="fa" :class="iconName ? 'fa-' + iconName : 'fa-icons'" aria-hidden="true"></i>
+                        <span>@{{iconName ? iconName.replace('-', ' ') : 'Choose icon'}}</span>
+                    </summary>
+                    <div class="label-tree-icon-picker__menu" role="listbox" aria-label="Available icons">
+                        <button v-for="icon in icons" :key="icon" type="button" class="label-tree-icon-picker__option" role="option" :aria-selected="iconName === icon" @click="selectIcon(icon)">
+                            <i class="fa" :class="'fa-' + icon" aria-hidden="true"></i>
+                            @{{icon.replace('-', ' ')}}
+                        </button>
+                    </div>
+                </details>
                 <select class="form-control" title="Label tree visibility" v-model="visibility">
                     @foreach ($visibilities as $id => $name)
                         <option value="{{$id}}">{{$name}}</option>

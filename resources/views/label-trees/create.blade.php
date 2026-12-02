@@ -33,15 +33,22 @@
             </div>
 
             <div class="form-group{{ $errors->has('icon_name') ? ' has-error' : '' }}">
-                <label>Icon</label>
-                <div>
-                    @foreach($iconOptions as $icon)
-                        <label class="radio-inline" title="{{ str_replace('-', ' ', $icon) }}">
-                            <input type="radio" name="icon_name" value="{{$icon}}" @checked($selectedIconName === $icon) required aria-label="{{ str_replace('-', ' ', $icon) }}">
-                            <i class="fa fa-{{$icon}}" aria-hidden="true"></i>
-                        </label>
-                    @endforeach
-                </div>
+                <label for="icon_name">Icon</label>
+                <details class="label-tree-icon-picker" id="create-label-tree-icon-picker">
+                    <summary class="label-tree-icon-picker__button">
+                        <i class="fa {{ $selectedIconName ? 'fa-'.$selectedIconName : 'fa-icons' }}" aria-hidden="true"></i>
+                        <span>{{ $selectedIconName ? ucfirst(str_replace('-', ' ', $selectedIconName)) : 'Choose icon' }}</span>
+                    </summary>
+                    <div class="label-tree-icon-picker__menu">
+                        @foreach($iconOptions as $icon)
+                            <label class="label-tree-icon-picker__option">
+                                <input type="radio" name="icon_name" value="{{$icon}}" @checked($selectedIconName === $icon) required>
+                                <i class="fa fa-{{$icon}}" aria-hidden="true"></i>
+                                {{ucfirst(str_replace('-', ' ', $icon))}}
+                            </label>
+                        @endforeach
+                    </div>
+                </details>
                 @if(count($availableIcons) === 0)
                     <span class="help-block">No unused icons remain for this name. Choose a different name for the label tree.</span>
                 @endif
@@ -92,3 +99,21 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script type="module">
+    const picker = document.getElementById('create-label-tree-icon-picker');
+    const previewIcon = picker.querySelector('summary i');
+    const previewName = picker.querySelector('summary span');
+
+    picker.addEventListener('change', (event) => {
+        if (event.target.name !== 'icon_name') {
+            return;
+        }
+
+        previewIcon.className = `fa fa-${event.target.value}`;
+        previewName.textContent = event.target.value.replaceAll('-', ' ').replace(/^./, (letter) => letter.toUpperCase());
+        picker.open = false;
+    });
+</script>
+@endpush

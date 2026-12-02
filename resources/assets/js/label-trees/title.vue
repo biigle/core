@@ -52,6 +52,10 @@ export default {
             this.description = this.labelTree.description;
             this.visibility = this.labelTree.visibility;
         },
+        selectIcon(icon) {
+            this.iconName = icon;
+            this.$refs.iconPicker.open = false;
+        },
         leaveTree() {
             let confirmed = confirm(`Do you really want to revoke your membership of label tree '${this.labelTree.name}'?`);
 
