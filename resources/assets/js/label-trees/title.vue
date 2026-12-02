@@ -56,6 +56,23 @@ export default {
             this.iconName = icon;
             this.$refs.iconPicker.open = false;
         },
+        handleIconPickerFocusout(event) {
+            if (!this.$refs.iconPicker.contains(event.relatedTarget)) {
+                this.$refs.iconPicker.open = false;
+            }
+        },
+        handleIconPickerKeydown(event) {
+            if (!this.$refs.iconPicker.open || event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey) {
+                return;
+            }
+
+            event.preventDefault();
+            this.$refs.iconPicker.open = false;
+            const nameInput = this.$el.querySelector('.label-tree-name');
+            nameInput.focus();
+            nameInput.setRangeText(event.key, nameInput.selectionStart, nameInput.selectionEnd, 'end');
+            nameInput.dispatchEvent(new Event('input', {bubbles: true}));
+        },
         leaveTree() {
             let confirmed = confirm(`Do you really want to revoke your membership of label tree '${this.labelTree.name}'?`);
 

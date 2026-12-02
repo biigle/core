@@ -40,19 +40,23 @@
     @can('update', $tree)
         <form v-if="editing" v-cloak class="form-inline label-tree-info-form" v-on:submit.prevent="saveChanges">
             <div class="form-group">
-                <input class="form-control label-tree-name" type="text" title="Label tree name" placeholder="Name" v-model="name"/>
-                <details class="label-tree-icon-picker" ref="iconPicker">
-                    <summary class="label-tree-icon-picker__button" aria-label="Label tree icon">
+                <div class="label-tree-name-row">
+                    <details class="label-tree-icon-picker" ref="iconPicker" @focusout="handleIconPickerFocusout" @keydown="handleIconPickerKeydown">
+                    <summary class="label-tree-icon-picker__button btn btn-default" aria-label="Label tree icon">
                         <i class="fa" :class="iconName ? 'fa-' + iconName : 'fa-icons'" aria-hidden="true"></i>
                         <span>@{{iconName ? iconName.replace('-', ' ') : 'Choose icon'}}</span>
                     </summary>
-                    <div class="label-tree-icon-picker__menu" role="listbox" aria-label="Available icons">
-                        <button v-for="icon in icons" :key="icon" type="button" class="label-tree-icon-picker__option" role="option" :aria-selected="iconName === icon" @click="selectIcon(icon)">
+                    <ul class="dropdown-menu label-tree-icon-picker__menu" role="listbox" aria-label="Available icons">
+                        <li v-for="icon in icons" :key="icon">
+                            <button type="button" class="label-tree-icon-picker__option" role="option" :aria-selected="iconName === icon" @click="selectIcon(icon)">
                             <i class="fa" :class="'fa-' + icon" aria-hidden="true"></i>
                             @{{icon.replace('-', ' ')}}
-                        </button>
-                    </div>
-                </details>
+                            </button>
+                        </li>
+                    </ul>
+                    </details>
+                    <input class="form-control label-tree-name" type="text" title="Label tree name" placeholder="Name" v-model="name"/>
+                </div>
                 <select class="form-control" title="Label tree visibility" v-model="visibility">
                     @foreach ($visibilities as $id => $name)
                         <option value="{{$id}}">{{$name}}</option>
