@@ -47,6 +47,62 @@ class LabelTreeController extends Controller
     }
 
     /**
+     * Get icons that are unavailable for a label tree name.
+     *
+     * @param Request $request
+     * @return array{unavailable: array<int, string>}
+     */
+    public function iconOptions(Request $request)
+    {
+        $validated = $request->validate([
+            'name' => 'nullable|string|max:256',
+            'tree_id' => 'nullable|integer',
+            'upstream_label_tree_id' => 'nullable|integer',
+        ]);
+
+        $tree = null;
+        $excludedIds = [];
+        $unavailableIcons = [];
+
+        if (isset($validated['tree_id'])) {
+            $tree = LabelTree::findOrFail($validated['tree_id']);
+            $this->authorize('update', $tree);
+
+            $versions = LabelTree::whereIn('version_id', $tree->versions()->pluck('id'))
+                ->get(['id', 'icon_name']);
+            $excludedIds = $versions->pluck('id')->push($tree->id)->all();
+            $unavailableIcons = $versions->pluck('icon_name')->filter()->all();
+        } else {
+            $this->authorize('create', LabelTree::class);
+        }
+
+        if (isset($validated['upstream_label_tree_id'])) {
+            $upstreamTree = LabelTree::findOrFail($validated['upstream_label_tree_id']);
+            $this->authorize('access', $upstreamTree);
+            $unavailableIcons[] = $upstreamTree->icon_name;
+        }
+
+        $name = $validated['name'] ?? '';
+        if ($name !== '') {
+            $unavailableIcons = array_merge(
+                $unavailableIcons,
+                LabelTree::where('name', $name)
+                    ->when($excludedIds, fn ($query) => $query->whereNotIn('id', $excludedIds))
+                    ->pluck('icon_name')
+                    ->filter()
+                    ->all()
+            );
+        }
+
+        return [
+            'unavailable' => array_values(array_intersect(
+                config('label-trees.icons'),
+                array_unique(array_filter($unavailableIcons))
+            )),
+        ];
+    }
+
+    /**
      * Shows a label tree.
      *
      * @api {get} label-trees/:id Show a label tree

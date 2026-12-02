@@ -21,6 +21,11 @@ export default {
         return {
             labelTree: null,
             icons: [],
+            unavailableIcons: [],
+            checkingIcons: false,
+            iconAvailabilityError: false,
+            iconRequestId: 0,
+            iconDebounceTimeout: null,
             name: null,
             iconName: null,
             description: null,
@@ -44,11 +49,55 @@ export default {
             return this.loading ? 'disabled' : '';
         },
     },
+    watch: {
+        name() {
+            this.scheduleIconOptions();
+        },
+    },
     methods: {
+        scheduleIconOptions() {
+            clearTimeout(this.iconDebounceTimeout);
+            this.iconRequestId++;
+            this.unavailableIcons = [];
+            this.checkingIcons = true;
+            this.iconAvailabilityError = false;
+            this.iconDebounceTimeout = setTimeout(this.fetchIconOptions, 250);
+        },
+        fetchIconOptions() {
+            const requestId = ++this.iconRequestId;
+            this.checkingIcons = true;
+            this.iconAvailabilityError = false;
+            LabelTreesApi.queryIconOptions({
+                name: this.name,
+                tree_id: this.labelTree.id,
+            })
+                .then((response) => {
+                    if (requestId === this.iconRequestId) {
+                        this.unavailableIcons = response.body.unavailable;
+                        this.checkingIcons = false;
+                    }
+                }, () => {
+                    if (requestId === this.iconRequestId) {
+                        this.iconAvailabilityError = true;
+                    }
+                })
+                .finally(() => {
+                    if (requestId === this.iconRequestId) {
+                        this.checkingIcons = false;
+                    }
+                });
+        },
+        handleIconPickerToggle() {
+            if (this.$refs.iconPicker.open) {
+                clearTimeout(this.iconDebounceTimeout);
+                this.fetchIconOptions();
+            }
+        },
         discardChanges() {
             this.finishEditing();
             this.name = this.labelTree.name;
             this.iconName = this.labelTree.icon_name;
+            this.fetchIconOptions();
             this.description = this.labelTree.description;
             this.visibility = this.labelTree.visibility;
         },

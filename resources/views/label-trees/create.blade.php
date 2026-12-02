@@ -35,22 +35,23 @@
                         <ul class="dropdown-menu label-tree-icon-picker__menu">
                             @foreach($iconOptions as $icon)
                                 <li>
-                                    <label class="label-tree-icon-picker__option">
-                                        <input type="radio" name="icon_name" value="{{$icon}}" @checked($selectedIconName === $icon) required>
+                                    <button type="button" class="label-tree-icon-picker__option{{ $selectedIconName === $icon ? ' is-selected' : '' }}" data-icon-name="{{$icon}}" aria-pressed="{{ $selectedIconName === $icon ? 'true' : 'false' }}">
                                         <i class="fa fa-{{$icon}}" aria-hidden="true"></i>
                                         {{ucfirst(str_replace('-', ' ', $icon))}}
-                                    </label>
+                                    </button>
                                 </li>
                             @endforeach
+                            <li class="label-tree-icon-picker__notice hidden" id="icon-availability-checking" hidden>Checking icon availability...</li>
+                            <li class="label-tree-icon-picker__notice{{ count($availableIcons) > 0 ? ' hidden' : '' }}" id="icon-availability-message" @if(count($availableIcons) > 0) hidden @endif>No unused icons remain for this name. Choose a different name for the label tree.</li>
+                            <li class="label-tree-icon-picker__notice hidden" id="icon-availability-conflict" hidden>The selected icon is already used for this name. Choose another icon.</li>
+                            <li class="label-tree-icon-picker__notice hidden" id="icon-availability-error" hidden>Could not check icon availability. You can still select an icon; it will be validated when you create the label tree.</li>
                         </ul>
                     </details>
+                    <input type="hidden" name="icon_name" value="{{$selectedIconName ?? ''}}">
                     <input type="text" class="form-control" name="name" id="name" value="{{ old('name', $upstreamLabelTree ? $upstreamLabelTree->name : '') }}" autofocus required>
                 </div>
                 @if($errors->has('name'))
                     <span class="help-block">{{ $errors->first('name') }}</span>
-                @endif
-                @if(count($availableIcons) === 0)
-                    <span class="help-block">No unused icons remain for this name. Choose a different name for the label tree.</span>
                 @endif
                 @if($errors->has('icon_name'))
                     <span class="help-block">{{ $errors->first('icon_name') }}</span>
@@ -106,11 +107,114 @@
     const previewIcon = picker.querySelector('summary i');
     const previewName = picker.querySelector('summary span');
     const nameInput = document.getElementById('name');
+    const form = picker.closest('form');
+    const iconOptions = [...picker.querySelectorAll('button[data-icon-name]')];
+    const selectedIconInput = form.querySelector('input[name="icon_name"]');
+    const submitButton = form.querySelector('input[type="submit"]');
+    const availabilityChecking = document.getElementById('icon-availability-checking');
+    const availabilityMessage = document.getElementById('icon-availability-message');
+    const availabilityConflict = document.getElementById('icon-availability-conflict');
+    const availabilityError = document.getElementById('icon-availability-error');
+    const availableIcons = @json($availableIcons);
+    const upstreamLabelTreeId = @json($upstreamLabelTree?->id);
+    let unavailableIcons = iconOptions.map((option) => option.dataset.iconName).filter((icon) => !availableIcons.includes(icon));
+    let requestId = 0;
+    let debounceTimeout;
+    let checkingIcons = false;
+
+    const setMessageVisible = (element, visible) => {
+        element.hidden = !visible;
+        element.classList.toggle('hidden', !visible);
+    };
+
+    const updateIconOptions = (loading) => {
+        checkingIcons = loading;
+        iconOptions.forEach((option) => {
+            const unavailable = unavailableIcons.includes(option.dataset.iconName);
+            option.disabled = unavailable;
+            option.setAttribute('aria-disabled', unavailable);
+        });
+        setMessageVisible(availabilityChecking, false);
+        setMessageVisible(availabilityMessage, !loading && unavailableIcons.length === iconOptions.length);
+        const selectedIcon = selectedIconInput.value;
+        setMessageVisible(availabilityConflict, !loading && unavailableIcons.length < iconOptions.length && unavailableIcons.includes(selectedIcon));
+        setMessageVisible(availabilityError, false);
+        submitButton.disabled = !loading && unavailableIcons.includes(selectedIcon);
+    };
+
+    const fetchIconOptions = () => {
+        const currentRequestId = ++requestId;
+        updateIconOptions(true);
+
+        const params = new URLSearchParams({name: nameInput.value});
+        if (upstreamLabelTreeId) {
+            params.set('upstream_label_tree_id', upstreamLabelTreeId);
+        }
+
+        fetch(`{{ url('api/v1/label-trees/icon-options') }}?${params}`, {
+            headers: {'Accept': 'application/json'},
+            credentials: 'same-origin',
+        })
+            .then((response) => {
+                if (!response.ok) {
+                    throw new Error('Icon availability request failed');
+                }
+                return response.json();
+            })
+            .then((result) => {
+                if (currentRequestId !== requestId) {
+                    return;
+                }
+                unavailableIcons = result.unavailable;
+                updateIconOptions(false);
+            })
+            .catch(() => {
+                if (currentRequestId !== requestId) {
+                    return;
+                }
+                checkingIcons = false;
+                unavailableIcons = [];
+                updateIconOptions(false);
+                setMessageVisible(availabilityError, true);
+            });
+    };
+
+    const scheduleIconOptions = () => {
+        clearTimeout(debounceTimeout);
+        requestId++;
+        unavailableIcons = [];
+        updateIconOptions(true);
+        debounceTimeout = setTimeout(fetchIconOptions, 250);
+    };
+
+    nameInput.addEventListener('input', scheduleIconOptions);
+    picker.addEventListener('toggle', () => {
+        if (picker.open) {
+            clearTimeout(debounceTimeout);
+            fetchIconOptions();
+        }
+    });
+
+    form.addEventListener('submit', (event) => {
+        if (!checkingIcons && unavailableIcons.includes(selectedIconInput.value)) {
+            event.preventDefault();
+            setMessageVisible(availabilityMessage, unavailableIcons.length === iconOptions.length);
+            setMessageVisible(availabilityConflict, unavailableIcons.length < iconOptions.length);
+        }
+    });
+
+    updateIconOptions(false);
 
     picker.addEventListener('focusout', (event) => {
-        if (!picker.contains(event.relatedTarget)) {
-            picker.open = false;
+        if (picker.contains(event.relatedTarget)) {
+            return;
         }
+
+        setTimeout(() => {
+            if (!picker.contains(document.activeElement)) {
+                picker.open = false;
+            }
+        });
     });
 
     document.addEventListener('pointerdown', (event) => {
@@ -131,13 +235,23 @@
         nameInput.dispatchEvent(new Event('input', {bubbles: true}));
     });
 
-    picker.addEventListener('change', (event) => {
-        if (event.target.name !== 'icon_name') {
+    picker.addEventListener('click', (event) => {
+        const option = event.target.closest('button[data-icon-name]');
+
+        if (!option || option.disabled) {
             return;
         }
 
-        previewIcon.className = `fa fa-${event.target.value}`;
-        previewName.textContent = event.target.value.replaceAll('-', ' ').replace(/^./, (letter) => letter.toUpperCase());
+        const iconName = option.dataset.iconName;
+        selectedIconInput.value = iconName;
+        iconOptions.forEach((iconOption) => {
+            const selected = iconOption === option;
+            iconOption.classList.toggle('is-selected', selected);
+            iconOption.setAttribute('aria-pressed', selected);
+        });
+        previewIcon.className = `fa fa-${iconName}`;
+        previewName.textContent = iconName.replaceAll('-', ' ').replace(/^./, (letter) => letter.toUpperCase());
+        updateIconOptions(checkingIcons);
         picker.open = false;
     });
 </script>

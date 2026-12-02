@@ -33,6 +33,10 @@ import {Resource} from 'vue-resource';
  * resource.delete({id: 1, user_id: 1}).then(...);
  */
 export default Resource('api/v1/label-trees{/id}', {}, {
+    queryIconOptions: {
+        method: 'GET',
+        url: 'api/v1/label-trees/icon-options',
+    },
     addAuthorizedProject: {
         method: 'POST',
         url: 'api/v1/label-trees{/id}/authorized-projects',
