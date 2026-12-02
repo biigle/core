@@ -37,7 +37,60 @@ class UpdateLabelTree extends FormRequest
     {
         return [
             'name' => 'filled|max:256',
+            'icon_name' => ['sometimes', 'required', Rule::in(config('label-trees.icons'))],
             'visibility' => ['integer', Rule::enum(Visibility::class)],
         ];
+    }
+
+    /**
+     * Configure the validator instance.
+     *
+     * @param \Illuminate\Validation\Validator $validator
+     * @return void
+     */
+    public function withValidator($validator)
+    {
+        $validator->after(function ($validator) {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
+            $name = $this->input('name', $this->tree->name);
+            $versionIds = $this->tree->versions()->pluck('id');
+            $versionTrees = LabelTree::whereIn('version_id', $versionIds)->get(['id', 'icon_name']);
+            $relatedIds = $versionTrees->pluck('id')->push($this->tree->id)->all();
+            $versionIcons = $versionTrees->pluck('icon_name')->filter()->all();
+            $externalIcons = LabelTree::where('name', $name)
+                ->whereNotIn('id', $relatedIds)
+                ->pluck('icon_name')
+                ->filter()
+                ->all();
+            $blockedIcons = array_values(array_unique(array_merge($versionIcons, $externalIcons)));
+            $availableIcons = array_values(array_diff(config('label-trees.icons'), $blockedIcons));
+            $iconName = $this->input('icon_name', $this->tree->icon_name);
+
+            if (is_null($iconName)) {
+                if (count($availableIcons) === 0) {
+                    $validator->errors()->add('icon_name', 'No unused icons remain for this name. Choose a different name for the label tree.');
+                    return;
+                }
+
+                $iconName = $availableIcons[array_rand($availableIcons)];
+                $this->merge(['icon_name' => $iconName]);
+            }
+
+            $versionNameConflict = count(array_intersect($versionIcons, $externalIcons)) > 0;
+
+            if ($versionNameConflict || in_array($iconName, $blockedIcons, true)) {
+                if ($versionNameConflict) {
+                    $message = 'This name conflicts with a label tree version. Choose a different name for the label tree.';
+                } elseif (count($availableIcons) === 0) {
+                    $message = 'No unused icons remain for this name. Choose a different name for the label tree.';
+                } else {
+                    $message = 'This icon is already used by a label tree with this name.';
+                }
+                $validator->errors()->add('icon_name', $message);
+            }
+        });
     }
 }

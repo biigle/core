@@ -24,6 +24,7 @@ class LabelTreeControllerTest extends ApiTestCase
         $this->get('/api/v1/label-trees')->assertJsonFragment([[
             'id' => $tree->id,
             'name' => $tree->name,
+            'icon_name' => $tree->icon_name,
             'description' => $tree->description,
             'created_at' => $tree->created_at->toJson(),
             'updated_at' => $tree->updated_at->toJson(),
@@ -43,6 +44,7 @@ class LabelTreeControllerTest extends ApiTestCase
         $this->get('/api/v1/label-trees')->assertJsonFragment([[
             'id' => $tree->id,
             'name' => $tree->name,
+            'icon_name' => $tree->icon_name,
             'description' => $tree->description,
             'created_at' => $tree->created_at->toJson(),
             'updated_at' => $tree->updated_at->toJson(),
@@ -62,6 +64,7 @@ class LabelTreeControllerTest extends ApiTestCase
         $this->get('/api/v1/label-trees')->assertJsonFragment([[
             'id' => $tree->id,
             'name' => $tree->name,
+            'icon_name' => $tree->icon_name,
             'description' => $tree->description,
             'created_at' => $tree->created_at->toJson(),
             'updated_at' => $tree->updated_at->toJson(),
@@ -150,11 +153,24 @@ class LabelTreeControllerTest extends ApiTestCase
         $response->assertStatus(422);
 
         $response = $this->json('PUT', "/api/v1/label-trees/{$id}", [
+            'icon_name' => null,
+        ]);
+        $response->assertStatus(422);
+
+        $response = $this->json('PUT', "/api/v1/label-trees/{$id}", [
             'name' => 'my test',
         ]);
         $response->assertStatus(200);
 
         $this->assertSame('my test', $tree->fresh()->name);
+
+        $iconName = config('label-trees.icons')[0];
+        $otherTree = LabelTreeTest::create(['name' => 'other tree', 'icon_name' => $iconName]);
+        $response = $this->json('PUT', "/api/v1/label-trees/{$id}", [
+            'name' => $otherTree->name,
+            'icon_name' => $otherTree->icon_name,
+        ]);
+        $response->assertStatus(422);
 
         $response = $this->json('PUT', "/api/v1/label-trees/{$id}", [
             'description' => 'this is my test',
@@ -258,6 +274,29 @@ class LabelTreeControllerTest extends ApiTestCase
         $this->assertSame('My Cool Tree', $tree->fresh()->name);
     }
 
+    public function testUpdateRejectsNameCollisionWithVersionIcon()
+    {
+        $icons = config('label-trees.icons');
+        $master = LabelTreeTest::create(['name' => 'Original', 'icon_name' => $icons[0]]);
+        $version = LabelTreeVersionTest::create(['label_tree_id' => $master->id]);
+        LabelTreeTest::create([
+            'name' => 'Original',
+            'icon_name' => $icons[1],
+            'version_id' => $version->id,
+        ]);
+        LabelTreeTest::create(['name' => 'Target', 'icon_name' => $icons[1]]);
+        $master->addMember($this->admin(), Role::ADMIN);
+
+        $this->beAdmin();
+        $response = $this->putJson("/api/v1/label-trees/{$master->id}", [
+            'name' => 'Target',
+            'icon_name' => $icons[0],
+        ]);
+
+        $response->assertStatus(422)->assertJsonValidationErrors('icon_name');
+        $this->assertStringContainsString('Choose a different name', $response->json('errors.icon_name.0'));
+    }
+
     public function testStore()
     {
         $this->doTestApiRoute('POST', '/api/v1/label-trees');
@@ -308,6 +347,7 @@ class LabelTreeControllerTest extends ApiTestCase
         $this->assertSame(2, LabelTree::count());
 
         $tree = LabelTree::orderBy('id', 'desc')->first();
+        $this->assertContains($tree->icon_name, config('label-trees.icons'));
         $this->assertNotNull($tree->uuid);
         $response->assertExactJson($tree->toArray());
 
@@ -336,6 +376,36 @@ class LabelTreeControllerTest extends ApiTestCase
             'name' => 'abc',
             'visibility' => Visibility::PUBLIC->value,
         ])->assertSuccessful();
+    }
+
+    public function testStoreRejectsDuplicateIconAndName()
+    {
+        $iconName = config('label-trees.icons')[0];
+        LabelTreeTest::create(['name' => 'Repeated name', 'icon_name' => $iconName]);
+
+        $this->beUser();
+        $this->postJson('/api/v1/label-trees', [
+            'name' => 'Repeated name',
+            'icon_name' => $iconName,
+            'visibility' => Visibility::PUBLIC->value,
+        ])->assertStatus(422)->assertJsonValidationErrors('icon_name');
+    }
+
+    public function testStoreAsksForDifferentNameWhenIconPoolIsExhausted()
+    {
+        foreach (config('label-trees.icons') as $iconName) {
+            LabelTreeTest::create(['name' => 'Full icon pool', 'icon_name' => $iconName]);
+        }
+
+        $this->beUser();
+        $response = $this->postJson('/api/v1/label-trees', [
+            'name' => 'Full icon pool',
+            'icon_name' => config('label-trees.icons')[0],
+            'visibility' => Visibility::PUBLIC->value,
+        ]);
+
+        $response->assertStatus(422)->assertJsonValidationErrors('icon_name');
+        $this->assertStringContainsString('Choose a different name', $response->json('errors.icon_name.0'));
     }
 
     public function testStoreTargetProject()
@@ -443,6 +513,7 @@ class LabelTreeControllerTest extends ApiTestCase
 
         $tree = LabelTree::orderBy('id', 'desc')->first();
         $this->assertSame('abc', $tree->name);
+        $this->assertNotSame($baseTree->icon_name, $tree->icon_name);
         $this->assertSame('my description', $tree->description);
         $this->assertTrue($tree->members()->where('id', $this->guest()->id)->exists());
         $parent = $tree->labels()->where('name', $baseParent->name)->first();

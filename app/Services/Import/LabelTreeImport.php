@@ -255,15 +255,27 @@ class LabelTreeImport extends Import
         $masterTrees = $candidates->whereIn('id', $masterTreeIdsMissing)
             ->whereNotIn('id', $trees->pluck('id'));
 
+        $usedIcons = [];
+
         return $trees->concat($masterTrees)
-            ->map(fn ($tree) => [
-                'name' => $tree['name'],
-                'description' => $tree['description'],
-                'uuid' => $tree['uuid'],
-                'visibility' => Visibility::PRIVATE,
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]);
+            ->map(function ($tree) use (&$usedIcons, $now) {
+                $availableIcons = array_values(array_diff(
+                    LabelTree::availableIconNames($tree['name']),
+                    $usedIcons[$tree['name']] ?? []
+                ));
+                $icon = count($availableIcons) ? $availableIcons[array_rand($availableIcons)] : null;
+                $usedIcons[$tree['name']][] = $icon;
+
+                return [
+                    'name' => $tree['name'],
+                    'icon_name' => $icon,
+                    'description' => $tree['description'],
+                    'uuid' => $tree['uuid'],
+                    'visibility' => Visibility::PRIVATE,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+            });
     }
 
     /**

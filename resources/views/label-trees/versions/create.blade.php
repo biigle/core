@@ -5,7 +5,12 @@
 @section('content')
 <div class="container">
     <div class="col-sm-8 col-sm-offset-2 col-lg-6 col-lg-offset-3">
-        <h2>New version of {{$tree->name}}</h2>
+        <h2>
+            @if($tree->icon_name)
+                <i class="fa fa-{{$tree->icon_name}}" aria-hidden="true"></i>
+            @endif
+            New version of {{$tree->name}}
+        </h2>
         <form class="clearfix" role="form" method="POST" action="{{ url("api/v1/label-trees/{$tree->id}/versions") }}" onsubmit="this.submitButton.disabled = true;">
             <div class="form-group{{ $errors->has('name') ? ' has-error' : '' }}">
                 <label for="name">Name</label>

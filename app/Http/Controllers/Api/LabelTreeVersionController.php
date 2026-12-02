@@ -50,6 +50,7 @@ class LabelTreeVersionController extends Controller
             $versionTree = $request->tree->replicate();
             $versionTree->uuid = Uuid::uuid4();
             $versionTree->version_id = $version->id;
+            $versionTree->icon_name = null;
             if ($request->filled('description')) {
                 $versionTree->description = $request->input('description');
             }

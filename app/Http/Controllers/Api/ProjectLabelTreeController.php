@@ -25,6 +25,7 @@ class ProjectLabelTreeController extends Controller
      *    {
      *       "id": 1,
      *       "name": "Global",
+    *       "icon_name": "tree",
      *       "description": "The global label tree",
      *       "labels": [
      *           {
@@ -53,7 +54,7 @@ class ProjectLabelTreeController extends Controller
         $this->authorize('access', $project);
 
         return $project->labelTrees()
-            ->select('id', 'name', 'description')
+            ->select('id', 'name', 'icon_name', 'description')
             ->with('labels')
             ->get();
     }
@@ -74,6 +75,7 @@ class ProjectLabelTreeController extends Controller
      *    {
      *       "id": 1,
      *       "name": "Global",
+    *       "icon_name": "tree",
      *       "description": "The global label tree",
      *       "version": null
      *    },
@@ -95,12 +97,12 @@ class ProjectLabelTreeController extends Controller
         $this->authorize('access', $project);
 
         $public = LabelTree::publicTrees()
-            ->select('id', 'name', 'description', 'version_id')
+            ->select('id', 'name', 'icon_name', 'description', 'version_id')
             ->where('name', 'ilike', "%{$name}%")
             ->with('version')
             ->get();
         $authorized = $project->authorizedLabelTrees()
-            ->select('id', 'name', 'description', 'version_id')
+            ->select('id', 'name', 'icon_name', 'description', 'version_id')
             ->where('name', 'ilike', "%{$name}%")
             ->with('version')
             ->get();

@@ -20,7 +20,7 @@
         </h2>
         @if ($upstreamLabelTree)
             <p>
-                The new label tree will be forked from <a href="{{route('label-trees', $upstreamLabelTree->id)}}">{{$upstreamLabelTree->versionedName}}</a>.
+                The new label tree will be forked from <a href="{{route('label-trees', $upstreamLabelTree->id)}}">@if($upstreamLabelTree->icon_name)<i class="fa fa-{{$upstreamLabelTree->icon_name}}" aria-hidden="true"></i> @endif{{$upstreamLabelTree->versionedName}}</a>.
             </p>
         @endif
         <form class="clearfix" role="form" method="POST" action="{{ url('api/v1/label-trees') }}">
@@ -29,6 +29,24 @@
                 <input type="text" class="form-control" name="name" id="name" value="{{ old('name', $upstreamLabelTree ? $upstreamLabelTree->name : '') }}" autofocus required>
                 @if($errors->has('name'))
                     <span class="help-block">{{ $errors->first('name') }}</span>
+                @endif
+            </div>
+
+            <div class="form-group{{ $errors->has('icon_name') ? ' has-error' : '' }}">
+                <label>Icon</label>
+                <div>
+                    @foreach($iconOptions as $icon)
+                        <label class="radio-inline" title="{{ str_replace('-', ' ', $icon) }}">
+                            <input type="radio" name="icon_name" value="{{$icon}}" @checked($selectedIconName === $icon) required aria-label="{{ str_replace('-', ' ', $icon) }}">
+                            <i class="fa fa-{{$icon}}" aria-hidden="true"></i>
+                        </label>
+                    @endforeach
+                </div>
+                @if(count($availableIcons) === 0)
+                    <span class="help-block">No unused icons remain for this name. Choose a different name for the label tree.</span>
+                @endif
+                @if($errors->has('icon_name'))
+                    <span class="help-block">{{ $errors->first('icon_name') }}</span>
                 @endif
             </div>
 

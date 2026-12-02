@@ -43,6 +43,7 @@
                 :showMoveButtonUp="sortable && index != 0"
                 :showMoveButtonDown="sortable && index != sortedTrees.length - 1"
                 :name="tree.versionedName"
+                :icon="tree.icon_name"
                 :labels="tree.labels"
                 :multiselect="multiselect"
                 :allow-select-siblings="allowSelectSiblings"

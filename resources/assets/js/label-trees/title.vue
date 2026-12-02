@@ -20,7 +20,9 @@ export default {
     data() {
         return {
             labelTree: null,
+            icons: [],
             name: null,
+            iconName: null,
             description: null,
             visibility: null,
             userId: null,
@@ -36,7 +38,7 @@ export default {
             return !!this.description;
         },
         isChanged() {
-            return this.name !== this.labelTree.name || this.description !== this.labelTree.description || parseInt(this.visibility) !== this.labelTree.visibility;
+            return this.name !== this.labelTree.name || this.iconName !== this.labelTree.icon_name || this.description !== this.labelTree.description || parseInt(this.visibility) !== this.labelTree.visibility;
         },
         disabledClass() {
             return this.loading ? 'disabled' : '';
@@ -46,6 +48,7 @@ export default {
         discardChanges() {
             this.finishEditing();
             this.name = this.labelTree.name;
+            this.iconName = this.labelTree.icon_name;
             this.description = this.labelTree.description;
             this.visibility = this.labelTree.visibility;
         },
@@ -88,6 +91,7 @@ export default {
             this.startLoading();
             LabelTreesApi.update({id: this.labelTree.id}, {
                     name: this.name,
+                    icon_name: this.iconName,
                     description: this.description,
                     visibility: this.visibility,
                 })
@@ -96,6 +100,7 @@ export default {
         },
         changesSaved() {
             this.labelTree.name = this.name;
+            this.labelTree.icon_name = this.iconName;
             this.labelTree.description = this.description;
             this.labelTree.visibility = parseInt(this.visibility);
             this.finishEditing();
@@ -104,11 +109,13 @@ export default {
     created() {
         this.privateVisibilityId = biigle.$require('labelTrees.privateVisibilityId');
         this.labelTree = biigle.$require('labelTrees.labelTree');
+        this.icons = biigle.$require('labelTrees.icons');
         this.userId = biigle.$require('labelTrees.userId');
         this.redirectUrl = biigle.$require('labelTrees.redirectUrl');
         // Duplicate the label tree properties so they can be changed and possibly
         // discarded without affecting the original label tree object.
         this.name = this.labelTree.name;
+        this.iconName = this.labelTree.icon_name;
         this.description = this.labelTree.description;
         this.visibility = this.labelTree.visibility;
     },

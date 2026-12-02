@@ -18,6 +18,9 @@
         </dropdown>
     </span>
     <h2>
+        @if($tree->icon_name)
+            <i class="fa fa-{{$tree->icon_name}}" aria-hidden="true"></i>
+        @endif
         {{$tree->name}}&nbsp;@&nbsp;{{$version->name}}
         @if ($private)
             <small class="label label-default label-hollow" title="This label tree is private">Private</small>

@@ -10,6 +10,7 @@
                 :title="collapseTitle"
                 :class="titleClass"
                 >
+                <i v-if="icon" class="fa" :class="'fa-' + icon" aria-hidden="true"></i>
                 {{ name }}
                 <div v-if="showMoveButtonUp || showMoveButtonDown" class="btn-group label-tree__move-buttons">
                     <button
@@ -87,6 +88,10 @@ export default {
         name: {
             type: String,
             required: true,
+        },
+        icon: {
+            type: String,
+            default: null,
         },
         labels: {
             type: Array,
