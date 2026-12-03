@@ -8,6 +8,7 @@ use Biigle\Enums\Role;
 use Biigle\ExportFile;
 use Biigle\Tests\UserTest;
 use Biigle\User;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Storage;
 
 class ExportFileControllerTest extends ApiTestCase
@@ -35,6 +36,29 @@ class ExportFileControllerTest extends ApiTestCase
             ->assertHeader('content-type', 'application/zip')
             ->assertHeader('content-disposition', 'attachment; filename=biigle_volume_export.zip')
             ->assertStreamedContent('archive');
+    }
+
+    public static function filenameProvider(): array
+    {
+        return [
+            'volumes' => [ExportType::VOLUMES, 'biigle_volume_export.zip'],
+            'label trees' => [ExportType::LABEL_TREES, 'biigle_label_tree_export.zip'],
+            'users' => [ExportType::USERS, 'biigle_user_export.zip'],
+        ];
+    }
+
+    #[DataProvider('filenameProvider')]
+    public function testShowFilename(ExportType $type, string $filename)
+    {
+        $disk = Storage::fake('exports');
+        $owner = $this->globalAdmin();
+        $export = $this->createExport($owner, now(), $type);
+        $disk->put($export->getStorageFilename(), 'archive');
+        $this->be($owner);
+
+        $this->get("/api/v1/export-files/{$export->id}")
+            ->assertStatus(200)
+            ->assertHeader('content-disposition', "attachment; filename={$filename}");
     }
 
     public function testShowPending()
@@ -98,11 +122,11 @@ class ExportFileControllerTest extends ApiTestCase
         $this->assertModelMissing($export);
     }
 
-    protected function createExport(User $owner, $readyAt = null): ExportFile
+    protected function createExport(User $owner, $readyAt = null, ExportType $type = ExportType::VOLUMES): ExportFile
     {
         $export = new ExportFile;
         $export->user()->associate($owner);
-        $export->type = ExportType::VOLUMES;
+        $export->type = $type;
         $export->entity_ids = [];
         $export->ready_at = $readyAt;
         $export->save();

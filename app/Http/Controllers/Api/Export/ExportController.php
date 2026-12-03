@@ -8,7 +8,7 @@ use Biigle\Http\Controllers\Api\Controller as BaseController;
 use Biigle\Http\Requests\StoreExport;
 use Biigle\Jobs\GenerateExportJob;
 
-class Controller extends BaseController
+class ExportController extends BaseController
 {
     /**
      * Request a new export file.
