@@ -21,6 +21,7 @@ class RegisterControllerTest extends TestCase
     {
         parent::setUp();
         config(['biigle.user_registration' => true]);
+        config(['biigle.user_registration_confirmation' => false]);
         Honeypot::disable();
     }
 
