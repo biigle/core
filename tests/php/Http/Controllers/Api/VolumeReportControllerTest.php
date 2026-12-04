@@ -15,6 +15,30 @@ use Storage;
 
 class VolumeReportControllerTest extends ApiTestCase
 {
+    private const IMAGE_REPORT_TYPES = [
+        ReportType::IMAGE_ANNOTATIONS_AREA,
+        ReportType::IMAGE_ANNOTATIONS_BASIC,
+        ReportType::IMAGE_ANNOTATIONS_CSV,
+        ReportType::IMAGE_ANNOTATIONS_EXTENDED,
+        ReportType::IMAGE_ANNOTATIONS_COCO,
+        ReportType::IMAGE_ANNOTATIONS_FULL,
+        ReportType::IMAGE_ANNOTATIONS_ABUNDANCE,
+        ReportType::IMAGE_ANNOTATIONS_IMAGE_LOCATION,
+        ReportType::IMAGE_ANNOTATIONS_ANNOTATION_LOCATION,
+        ReportType::IMAGE_LABELS_BASIC,
+        ReportType::IMAGE_LABELS_CSV,
+        ReportType::IMAGE_LABELS_IMAGE_LOCATION,
+        ReportType::IMAGE_METADATA,
+        ReportType::IMAGE_IFDO,
+    ];
+
+    private const VIDEO_REPORT_TYPES = [
+        ReportType::VIDEO_ANNOTATIONS_CSV,
+        ReportType::VIDEO_LABELS_CSV,
+        ReportType::VIDEO_METADATA,
+        ReportType::VIDEO_IFDO,
+    ];
+
     public function testStore()
     {
         $volumeId = $this->volume()->id;
@@ -70,52 +94,44 @@ class VolumeReportControllerTest extends ApiTestCase
         });
     }
 
-    public function testStoreImageVolumeTypes()
+    public function testStoreReportTypesForImageVolume()
     {
-        $volumeId = $this->volume(['media_type' => MediaType::IMAGE])->id;
-
-        $types = [
-            ReportType::IMAGE_ANNOTATIONS_AREA->value,
-            ReportType::IMAGE_ANNOTATIONS_BASIC->value,
-            ReportType::IMAGE_ANNOTATIONS_CSV->value,
-            ReportType::IMAGE_ANNOTATIONS_EXTENDED->value,
-            ReportType::IMAGE_ANNOTATIONS_COCO->value,
-            ReportType::IMAGE_ANNOTATIONS_FULL->value,
-            ReportType::IMAGE_ANNOTATIONS_ABUNDANCE->value,
-            ReportType::IMAGE_LABELS_BASIC->value,
-            ReportType::IMAGE_LABELS_CSV->value,
-            // imageAnnotationImageLocation is tested below
-            // imageAnnotationAnnotationLocation is tested below
-            // imageLabelImageLocation is tested below
-            // imageIfdo is tested below
-        ];
-
+        $volumeId = $this->createImageVolumeWithReportPrerequisites()->id;
         $this->beGuest();
-        foreach ($types as $typeId) {
-            $this->json('POST', "api/v1/volumes/{$volumeId}/reports", [
-                'type' => $typeId,
+
+        foreach (self::IMAGE_REPORT_TYPES as $type) {
+            $this->postJson("api/v1/volumes/{$volumeId}/reports", [
+                'type' => $type->value,
             ])->assertStatus(201);
+        }
+
+        foreach (self::VIDEO_REPORT_TYPES as $type) {
+            $this->postJson("api/v1/volumes/{$volumeId}/reports", [
+                'type' => $type->value,
+            ])->assertStatus(422);
         }
     }
 
-    public function testStoreInvalidVideoAnnotations()
+    public function testStoreReportTypesForVideoVolume()
     {
-        $volumeId = $this->volume()->id;
-        $typeId = ReportType::VIDEO_ANNOTATIONS_CSV->value;
-
+        $volumeId = $this->volume([
+            'media_type' => MediaType::VIDEO,
+            'metadata_file_path' => 'video-ifdo.json',
+            'metadata_parser' => IfdoParser::class,
+        ])->id;
         $this->beGuest();
-        $this->postJson("api/v1/volumes/{$volumeId}/reports", ['type' => $typeId])
-            ->assertStatus(422);
-    }
 
-    public function testStoreInvalidVideoLabels()
-    {
-        $volumeId = $this->volume()->id;
-        $typeId = ReportType::VIDEO_LABELS_CSV->value;
+        foreach (self::VIDEO_REPORT_TYPES as $type) {
+            $this->postJson("api/v1/volumes/{$volumeId}/reports", [
+                'type' => $type->value,
+            ])->assertStatus(201);
+        }
 
-        $this->beGuest();
-        $this->postJson("api/v1/volumes/{$volumeId}/reports", ['type' => $typeId])
-            ->assertStatus(422);
+        foreach (self::IMAGE_REPORT_TYPES as $type) {
+            $this->postJson("api/v1/volumes/{$volumeId}/reports", [
+                'type' => $type->value,
+            ])->assertStatus(422);
+        }
     }
 
     public function testStoreVideoVolume()
@@ -141,44 +157,6 @@ class VolumeReportControllerTest extends ApiTestCase
             'type' => $typeId,
         ])->assertStatus(201);
         Queue::assertPushed(GenerateReportJob::class);
-    }
-
-    public function testStoreVideoVolumeTypes()
-    {
-        $volumeId = $this->volume(['media_type' => MediaType::VIDEO])->id;
-
-        $types = [
-            ReportType::VIDEO_ANNOTATIONS_CSV->value,
-            ReportType::VIDEO_LABELS_CSV->value,
-            // videoIfdo is tested below
-        ];
-
-        $this->beGuest();
-        foreach ($types as $typeId) {
-            $this->json('POST', "api/v1/volumes/{$volumeId}/reports", [
-                'type' => $typeId,
-            ])->assertStatus(201);
-        }
-    }
-
-    public function testStoreInvalidImageAnnotations()
-    {
-        $volumeId = $this->volume(['media_type' => MediaType::VIDEO])->id;
-        $typeId = ReportType::IMAGE_ANNOTATIONS_CSV->value;
-
-        $this->beGuest();
-        $this->postJson("api/v1/volumes/{$volumeId}/reports", ['type' => $typeId])
-            ->assertStatus(422);
-    }
-
-    public function testStoreInvalidImageLabels()
-    {
-        $volumeId = $this->volume(['media_type' => MediaType::VIDEO])->id;
-        $typeId = ReportType::IMAGE_LABELS_CSV->value;
-
-        $this->beGuest();
-        $this->postJson("api/v1/volumes/{$volumeId}/reports", ['type' => $typeId])
-            ->assertStatus(422);
     }
 
     public function testStoreOnlyLabels()
@@ -468,5 +446,30 @@ class VolumeReportControllerTest extends ApiTestCase
             ->assertJsonValidationErrors(['newest_label']);
 
         Queue::assertNotPushed(GenerateReportJob::class);
+    }
+
+    private function createImageVolumeWithReportPrerequisites()
+    {
+        $volume = $this->volume([
+            'media_type' => MediaType::IMAGE,
+            'metadata_file_path' => 'image-ifdo.json',
+            'metadata_parser' => IfdoParser::class,
+        ]);
+        ImageTest::create([
+            'volume_id' => $volume->id,
+            'lat' => 1,
+            'lng' => 1,
+            'attrs' => [
+                'width' => 1,
+                'height' => 1,
+                'metadata' => [
+                    'yaw' => 90,
+                    'distance_to_ground' => 10,
+                ],
+            ],
+        ]);
+        $volume->flushGeoInfoCache();
+
+        return $volume;
     }
 }
