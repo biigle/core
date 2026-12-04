@@ -91,6 +91,10 @@ export default class Annotation {
 
     set frames(value) {
         this._frames.value = value;
+        // Frames is anways set together with points which also increases the revision
+        // but we update it here to be sure, in case anything only sets the frames in the
+        // future.
+        this._newRevision();
     }
 
     get interpolationPoints() {
@@ -384,6 +388,16 @@ export default class Annotation {
             frames: this.frames,
             points: this.points,
         });
+    }
+
+    clampToDuration(duration) {
+        const lastIndex = this.frames.length - 1;
+        if (duration <= 0 || lastIndex < 0 || this.frames[lastIndex] <= duration) {
+            return;
+        }
+
+        this.frames[lastIndex] = duration;
+        this._newRevision();
     }
 
     split(time) {
