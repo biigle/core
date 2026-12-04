@@ -6,9 +6,16 @@
             ></minimap>
         <label-tooltip
             :features="hoveredFeatures"
-            :show="showLabelTooltip"
+            :show="showTooltip"
             :position="mousePosition"
             ></label-tooltip>
+        <persistent-label-tooltips
+            v-if="mapReadyRevision"
+            :annotation-source="annotationSource"
+            :map="map"
+            :mode="showLabelTooltip"
+            :opacity="annotationOpacity"
+            ></persistent-label-tooltips>
         <div class="controls">
             <div v-if="showPrevNext" class="btn-group">
                 <control-button
@@ -428,6 +435,9 @@
             :key="annotation.id"
             :focused-popup-key="focusedPopupKey"
             :annotation="annotation"
+            :feature="annotationSource.getFeatureById(annotation.id)"
+            :line-source="labelbotSource"
+            :map="map"
             :timeout="labelbotTimeout"
             :guideline="annotationGuideline"
             @update="updateLabelbotLabel"
@@ -468,6 +478,7 @@ import {containsCoordinate} from '@biigle/ol/extent';
 import {defaults as defaultInteractions} from '@biigle/ol/interaction';
 import {getGuidelineShape, INTERACTION_MODE_SHAPES} from '../utils.js';
 import {markRaw} from 'vue';
+import {LABEL_TOOLTIP_MODES} from '@/annotations/utils.js';
 
 export default {
     emits: [
@@ -563,8 +574,8 @@ export default {
             default: null,
         },
         showLabelTooltip: {
-            type: Boolean,
-            default: false,
+            type: String,
+            default: LABEL_TOOLTIP_MODES.OFF,
         },
         showMinimap: {
             type: Boolean,
