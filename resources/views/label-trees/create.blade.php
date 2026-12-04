@@ -151,7 +151,7 @@
             params.set('upstream_label_tree_id', upstreamLabelTreeId);
         }
 
-        fetch(`{{ url('api/v1/label-trees/icon-options') }}?${params}`, {
+        fetch(`{{ url('api/v1/label-trees/icon-availability') }}?${params}`, {
             headers: {'Accept': 'application/json'},
             credentials: 'same-origin',
         })

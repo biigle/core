@@ -67,7 +67,7 @@ export default {
             const requestId = ++this.iconRequestId;
             this.checkingIcons = true;
             this.iconAvailabilityError = false;
-            LabelTreesApi.queryIconOptions({
+            LabelTreesApi.queryIconAvailability({
                 name: this.name,
                 tree_id: this.labelTree.id,
             })

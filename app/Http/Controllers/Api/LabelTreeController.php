@@ -52,7 +52,7 @@ class LabelTreeController extends Controller
      * @param Request $request
      * @return array{unavailable: array<int, string>}
      */
-    public function iconOptions(Request $request)
+    public function iconAvailability(Request $request)
     {
         $validated = $request->validate([
             'name' => 'nullable|string|max:256',
