@@ -25,7 +25,7 @@ class ProjectLabelTreeController extends Controller
      *    {
      *       "id": 1,
      *       "name": "Global",
-    *       "icon_name": "tree",
+     *       "icon_name": "tree",
      *       "description": "The global label tree",
      *       "labels": [
      *           {
@@ -75,7 +75,7 @@ class ProjectLabelTreeController extends Controller
      *    {
      *       "id": 1,
      *       "name": "Global",
-    *       "icon_name": "tree",
+     *       "icon_name": "tree",
      *       "description": "The global label tree",
      *       "version": null
      *    },

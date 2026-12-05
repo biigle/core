@@ -27,7 +27,7 @@ class LabelTreeController extends Controller
      *    {
      *       "id": 1,
      *       "name": "Global",
-    *       "icon_name": "tree",
+     *       "icon_name": "tree",
      *       "description": "The global label category tree.",
      *       "created_at": "2015-02-10 09:45:30",
      *       "updated_at": "2015-02-10 09:45:30"
@@ -49,8 +49,8 @@ class LabelTreeController extends Controller
     /**
      * Get icons that are unavailable for a label tree name.
      *
-    * The client supplies the current name because it may differ from the persisted name while editing.
-    * When editing, tree_id identifies the tree so it and its versions are excluded from collisions.
+     * The client supplies the current name because it may differ from the persisted name while editing.
+     * When editing, tree_id identifies the tree so it and its versions are excluded from collisions.
      *
      * @param Request $request
      * @return array{unavailable: array<int, string>}
@@ -115,7 +115,7 @@ class LabelTreeController extends Controller
      * {
      *    "id": 1,
      *    "name": "My Label Tree",
-    *    "icon_name": "tree",
+     *    "icon_name": "tree",
      *    "description": "My private label tree.",
      *    "visibility": 2,
      *    "created_at": "2015-02-10 09:45:30",
@@ -175,14 +175,14 @@ class LabelTreeController extends Controller
      * @apiParam (Optional attributes) {String} description Description of the new label tree.
      * @apiParam (Optional attributes) {Number} project_id Target project for the new label tree. If this attribute is set and the user is an admin of the project, the new label tree will be immediately attached to this project.
      * @apiParam (Optional attributes) {Number} upstream_label_tree_id ID of a label tree to fork. All labels of the upstream label tree will be copied to the new label tree.
-    * @apiParam (Optional attributes) {String} icon_name Font Awesome 5 icon name. A suitable icon is assigned automatically when omitted.
+     * @apiParam (Optional attributes) {String} icon_name Font Awesome 5 icon name. A suitable icon is assigned automatically when omitted.
      *
      * @apiSuccessExample {json} Success response:
      *
      * {
      *    "id": 1,
      *    "name": "Global",
-    *    "icon_name": "tree",
+     *    "icon_name": "tree",
      *    "description": "The global label category tree.",
      *    "visibility": 1,
      *    "created_at": "2015-02-10 09:45:30",
@@ -238,7 +238,7 @@ class LabelTreeController extends Controller
      * @apiParam {Number} id The label tree ID
      *
      * @apiParam (Attributes that can be updated) {String} name Name of the label tree.
-    * @apiParam (Attributes that can be updated) {String} icon_name Font Awesome 5 icon name.
+     * @apiParam (Attributes that can be updated) {String} icon_name Font Awesome 5 icon name.
      * @apiParam (Attributes that can be updated) {String} description Description of the label tree.
      * @apiParam (Attributes that can be updated) {Number} visibility ID of the new visibility of the label tree (public or private).
      *
