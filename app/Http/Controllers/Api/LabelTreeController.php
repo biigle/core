@@ -27,7 +27,7 @@ class LabelTreeController extends Controller
      *    {
      *       "id": 1,
      *       "name": "Global",
-     *       "icon_name": "tree",
+     *       "icon_name": "leaf",
      *       "description": "The global label category tree.",
      *       "created_at": "2015-02-10 09:45:30",
      *       "updated_at": "2015-02-10 09:45:30"
@@ -115,7 +115,7 @@ class LabelTreeController extends Controller
      * {
      *    "id": 1,
      *    "name": "My Label Tree",
-     *    "icon_name": "tree",
+     *    "icon_name": "leaf",
      *    "description": "My private label tree.",
      *    "visibility": 2,
      *    "created_at": "2015-02-10 09:45:30",
@@ -182,7 +182,7 @@ class LabelTreeController extends Controller
      * {
      *    "id": 1,
      *    "name": "Global",
-     *    "icon_name": "tree",
+     *    "icon_name": "leaf",
      *    "description": "The global label category tree.",
      *    "visibility": 1,
      *    "created_at": "2015-02-10 09:45:30",
