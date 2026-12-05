@@ -73,7 +73,7 @@ class LabelTreesController extends Controller
 
         $selectedVisibility = (int) old('visibility') ?: $visibilities[0]->value;
         $iconOptions = config('label-trees.icons');
-        $availableIcons = LabelTree::availableIconNames(old('name', $upstreamLabelTree->name ?? ''));
+        $availableIcons = LabelTree::availableIconNames(old('name', ''));
 
         $selectedIconName = old('icon_name') ?? (count($availableIcons)
             ? $availableIcons[array_rand($availableIcons)]

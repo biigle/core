@@ -42,8 +42,8 @@ class LabelTree extends Model
     /**
      * Get the icon names not already used by a tree with the given name.
      *
-     * @param string $name
-     * @param int|null $exceptId
+     * @param string $name The label tree name to check for already-used icons.
+     * @param int|null $exceptId Optional ID of a label tree to exclude from the check.
      * @return array<int, string>
      */
     public static function availableIconNames(string $name, ?int $exceptId = null): array
