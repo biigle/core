@@ -48,6 +48,7 @@ class SearchControllerTest extends TestCase
         $this->get('search?t=label-trees')
             ->assertStatus(200)
             ->assertSeeText('random name')
+            ->assertSee('fa fa-'.$tree->icon_name)
             ->assertSeeText('another tree')
             ->assertDontSeeText('private one');
 

@@ -45,3 +45,95 @@
         padding-left: 15px;
     }
 }
+
+.label-tree-icon-picker {
+    display: inline-block;
+    position: relative;
+    vertical-align: middle;
+
+    summary {
+        list-style: none;
+        cursor: pointer;
+    }
+
+    summary::-webkit-details-marker {
+        display: none;
+    }
+}
+
+.label-tree-icon-picker__button {
+    align-items: center;
+    display: flex;
+    gap: 8px;
+}
+
+.label-tree-icon-picker__menu {
+    left: 0;
+    max-height: min(60vh, 320px);
+    min-width: 200px;
+    overflow-y: auto;
+    z-index: 1000;
+
+    details:not([open]) & {
+        display: none;
+    }
+
+    .label-tree-icon-picker[open] & {
+        display: block;
+    }
+}
+
+.label-tree-icon-picker__notice {
+    color: #aaa;
+    padding: 3px 20px;
+    white-space: normal;
+}
+
+.label-tree-icon-picker__option {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    color: #fff;
+    cursor: pointer;
+    display: flex;
+    font: inherit;
+    gap: 10px;
+    line-height: 1.42857143;
+    padding: 3px 20px;
+    text-align: left;
+    white-space: nowrap;
+    width: 100%;
+
+    &:hover,
+    &:focus,
+    &.is-selected:not(:disabled) {
+        background-color: #333;
+        color: #fff;
+        text-decoration: none;
+    }
+
+    &:disabled {
+        background-color: #111;
+        color: #888;
+        cursor: not-allowed;
+        opacity: 1;
+    }
+
+    i {
+        text-align: center;
+        width: 18px;
+    }
+}
+
+.label-tree-name-row {
+    align-items: center;
+    display: flex;
+    gap: 5px;
+
+    .label-tree-name,
+    > .form-control {
+        flex: 1;
+        min-width: 0;
+    }
+}

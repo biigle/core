@@ -74,12 +74,14 @@ class ProjectLabelTreeControllerTest extends ApiTestCase
         $response->assertJsonFragment([[
             'id' => $authorized->id,
             'name' => $authorized->name,
+            'icon_name' => $authorized->icon_name,
             'description' => $authorized->description,
             'version' => null,
         ]]);
         $response->assertJsonFragment([[
             'id' => $public->id,
             'name' => $public->name,
+            'icon_name' => $public->icon_name,
             'description' => $public->description,
             'version' => $version->toArray(),
         ]]);
@@ -124,18 +126,21 @@ class ProjectLabelTreeControllerTest extends ApiTestCase
         $response->assertJsonFragment([[
             'id' => $authorized->id,
             'name' => $authorized->name,
+            'icon_name' => $authorized->icon_name,
             'description' => $authorized->description,
             'version' => null,
         ]]);
         $response->assertJsonFragment([[
             'id' => $public->id,
             'name' => $public->name,
+            'icon_name' => $public->icon_name,
             'description' => $public->description,
             'version' => $version->toArray(),
         ]]);
         $response->assertJsonMissing([[
             'id' => $private->id,
             'name' => $private->name,
+            'icon_name' => $private->icon_name,
             'description' => $private->description,
             'version' => null,
         ]]);

@@ -15,7 +15,7 @@
 <div class="container" id="merge-label-trees-container">
     <div class="row">
         <div class="col-md-12">
-            <h2>Merge <a href="{{route('label-trees', $mergeTree->id)}}">{{$mergeTree->versionedName}}</a> into <a href="{{route('label-trees', $baseTree->id)}}">{{$baseTree->versionedName}}</a></h2>
+            <h2>Merge <a href="{{route('label-trees', $mergeTree->id)}}">@if($mergeTree->icon_name)<i class="fa fa-{{$mergeTree->icon_name}}" aria-hidden="true"></i> @endif{{$mergeTree->versionedName}}</a> into <a href="{{route('label-trees', $baseTree->id)}}">@if($baseTree->icon_name)<i class="fa fa-{{$baseTree->icon_name}}" aria-hidden="true"></i> @endif{{$baseTree->versionedName}}</a></h2>
             <label-tree-diff
                 left-name="{{$baseTree->versionedName}}"
                 v-bind:left-labels="baseTreeLabels"

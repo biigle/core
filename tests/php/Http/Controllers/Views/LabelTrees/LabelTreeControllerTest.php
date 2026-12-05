@@ -87,7 +87,10 @@ class LabelTreeControllerTest extends TestCase
 
         $user->role = Role::EDITOR;
         $user->save();
-        $this->get('label-trees/create')->assertStatus(200);
+        $this->get('label-trees/create')
+            ->assertStatus(200)
+            ->assertSee('fa fa-anchor')
+            ->assertSeeText('Anchor');
 
         $project = ProjectTest::create();
         $response = $this->get('label-trees/create?project='.$project->id);

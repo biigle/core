@@ -26,6 +26,7 @@ class LabelTreeExportTest extends TestCase
             'name' => $tree->name,
             'description' => $tree->description,
             'uuid' => $tree->uuid,
+            'icon_name' => $tree->icon_name,
             'version' => null,
             'labels' => [[
                 'id' => $label->id,
@@ -55,6 +56,7 @@ class LabelTreeExportTest extends TestCase
                 'name' => $version->labelTree->name,
                 'description' => $version->labelTree->description,
                 'uuid' => $version->labelTree->uuid,
+                'icon_name' => $version->labelTree->icon_name,
                 'labels' => [],
                 'version' => null,
                 'members' => [],
@@ -64,6 +66,7 @@ class LabelTreeExportTest extends TestCase
                 'name' => $tree->name,
                 'description' => $tree->description,
                 'uuid' => $tree->uuid,
+                'icon_name' => $tree->icon_name,
                 'labels' => [],
                 'version' => [
                     'id' => $version->id,

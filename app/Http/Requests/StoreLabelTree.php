@@ -43,6 +43,7 @@ class StoreLabelTree extends FormRequest
     {
         return [
             'name' => 'required|max:256',
+            'icon_name' => ['sometimes', 'required', Rule::in(config('label-trees.icons'))],
             'visibility' => ['required', 'integer', Rule::enum(Visibility::class)],
             'project_id' => 'integer|exists:projects,id',
             'upstream_label_tree_id' => 'integer|exists:label_trees,id',
@@ -77,6 +78,27 @@ class StoreLabelTree extends FormRequest
                 if (!$this->upstreamLabelTree || !$this->user()->can('access', $this->upstreamLabelTree)) {
                     $validator->errors()->add('upstream_label_tree_id', 'You have no permission to fork this label tree.');
                 }
+            }
+
+            $iconName = $this->input('icon_name');
+            $availableIcons = LabelTree::availableIconNames($this->input('name'));
+
+            // Happens if all available options in the icon picker a greyed out because they're all used
+            if (is_null($iconName)) {
+                if (count($availableIcons) === 0) {
+                    $validator->errors()->add('icon_name', 'No unused icons remain for this name. Choose a different name for the label tree.');
+                    return;
+                }
+
+                $iconName = $availableIcons[array_rand($availableIcons)];
+                $this->merge(['icon_name' => $iconName]);
+            }
+
+            if (LabelTree::where('name', $this->input('name'))->where('icon_name', $iconName)->exists()) {
+                $message = count(LabelTree::availableIconNames($this->input('name'))) === 0
+                    ? 'No unused icons remain for this name. Choose a different name for the label tree.'
+                    : 'This icon is already used by a label tree with this name.';
+                $validator->errors()->add('icon_name', $message);
             }
         });
     }

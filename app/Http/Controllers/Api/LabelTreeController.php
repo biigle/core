@@ -28,6 +28,7 @@ class LabelTreeController extends Controller
      *    {
      *       "id": 1,
      *       "name": "Global",
+     *       "icon_name": "leaf",
      *       "description": "The global label category tree.",
      *       "created_at": "2015-02-10 09:45:30",
      *       "updated_at": "2015-02-10 09:45:30"
@@ -41,9 +42,61 @@ class LabelTreeController extends Controller
     {
         return LabelTree::accessibleBy($request->user())
             ->orderByDesc('id')
-            ->select('id', 'name', 'description', 'created_at', 'updated_at', 'version_id')
+            ->select('id', 'name', 'icon_name', 'description', 'created_at', 'updated_at', 'version_id')
             ->with('version')
             ->get();
+    }
+
+    /**
+     * Get icons that are unavailable for a label tree name.
+     *
+     * The client supplies the current name because it may differ from the persisted name while editing.
+     * When editing, tree_id identifies the tree so it and its versions are excluded from collisions.
+     *
+     * @param Request $request
+     * @return array{unavailable: array<int, string>}
+     */
+    public function iconAvailability(Request $request)
+    {
+        $validated = $request->validate([
+            'name' => 'nullable|string|max:256',
+            'tree_id' => 'nullable|integer',
+        ]);
+
+        $tree = null;
+        $excludedIds = [];
+        $unavailableIcons = [];
+
+        if (isset($validated['tree_id'])) {
+            $tree = LabelTree::findOrFail($validated['tree_id']);
+            $this->authorize('update', $tree);
+
+            $versions = LabelTree::whereIn('version_id', $tree->versions()->pluck('id'))
+                ->get(['id', 'icon_name']);
+            $excludedIds = $versions->pluck('id')->push($tree->id)->all();
+            $unavailableIcons = $versions->pluck('icon_name')->filter()->all();
+        } else {
+            $this->authorize('create', LabelTree::class);
+        }
+
+        $name = $validated['name'] ?? '';
+        if ($name !== '') {
+            $unavailableIcons = array_merge(
+                $unavailableIcons,
+                LabelTree::where('name', $name)
+                    ->when($excludedIds, fn ($query) => $query->whereNotIn('id', $excludedIds))
+                    ->pluck('icon_name')
+                    ->filter()
+                    ->all()
+            );
+        }
+
+        return [
+            'unavailable' => array_values(array_intersect(
+                config('label-trees.icons'),
+                array_unique(array_filter($unavailableIcons))
+            )),
+        ];
     }
 
     /**
@@ -63,6 +116,7 @@ class LabelTreeController extends Controller
      * {
      *    "id": 1,
      *    "name": "My Label Tree",
+     *    "icon_name": "leaf",
      *    "description": "My private label tree.",
      *    "visibility": 2,
      *    "created_at": "2015-02-10 09:45:30",
@@ -122,12 +176,14 @@ class LabelTreeController extends Controller
      * @apiParam (Optional attributes) {String} description Description of the new label tree.
      * @apiParam (Optional attributes) {Number} project_id Target project for the new label tree. If this attribute is set and the user is an admin of the project, the new label tree will be immediately attached to this project.
      * @apiParam (Optional attributes) {Number} upstream_label_tree_id ID of a label tree to fork. All labels of the upstream label tree will be copied to the new label tree.
+     * @apiParam (Optional attributes) {String} icon_name Font Awesome 5 icon name. A suitable icon is assigned automatically when omitted.
      *
      * @apiSuccessExample {json} Success response:
      *
      * {
      *    "id": 1,
      *    "name": "Global",
+     *    "icon_name": "leaf",
      *    "description": "The global label category tree.",
      *    "visibility": 1,
      *    "created_at": "2015-02-10 09:45:30",
@@ -142,6 +198,7 @@ class LabelTreeController extends Controller
         $tree = DB::transaction(function () use ($request) {
             $tree = new LabelTree;
             $tree->name = $request->input('name');
+            $tree->icon_name = $request->input('icon_name');
             $tree->visibility = $request->input('visibility');
             $tree->description = $request->input('description');
             $tree->uuid = Uuid::uuid4();
@@ -182,6 +239,7 @@ class LabelTreeController extends Controller
      * @apiParam {Number} id The label tree ID
      *
      * @apiParam (Attributes that can be updated) {String} name Name of the label tree.
+     * @apiParam (Attributes that can be updated) {String} icon_name Font Awesome 5 icon name.
      * @apiParam (Attributes that can be updated) {String} description Description of the label tree.
      * @apiParam (Attributes that can be updated) {Number} visibility ID of the new visibility of the label tree (public or private).
      *
@@ -192,6 +250,7 @@ class LabelTreeController extends Controller
     {
         $tree = $request->tree;
         $tree->name = $request->input('name', $tree->name);
+        $tree->icon_name = $request->input('icon_name', $tree->icon_name);
         $tree->description = $request->input('description', $tree->description);
         $tree->visibility = $request->input('visibility', $tree->visibility);
 

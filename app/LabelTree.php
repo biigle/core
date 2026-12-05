@@ -21,6 +21,7 @@ use Ramsey\Uuid\Uuid;
  * that are authorized to use the tree. This list is maintained by label tree admins.
  *
  * @property string $uuid
+ * @property string|null $icon_name
  * @property Visibility $visibility
  */
 #[Hidden(['pivot', 'uuid', 'version_id'])]
@@ -28,6 +29,36 @@ use Ramsey\Uuid\Uuid;
 class LabelTree extends Model
 {
     use HasFactory;
+
+    protected static function booted(): void
+    {
+        static::creating(function (LabelTree $tree) {
+            if (is_null($tree->icon_name)) {
+                $availableIcons = static::availableIconNames($tree->name);
+                $tree->icon_name = count($availableIcons)
+                    ? $availableIcons[array_rand($availableIcons)]
+                    : null;
+            }
+        });
+    }
+
+    /**
+     * Get the icon names not already used by a tree with the given name.
+     *
+     * @param string $name The label tree name to check for already-used icons.
+     * @param int|null $exceptId Optional ID of a label tree to exclude from the check.
+     * @return array<int, string>
+     */
+    public static function availableIconNames(string $name, ?int $exceptId = null): array
+    {
+        $usedIcons = static::where('name', $name)
+            ->when($exceptId, fn ($query) => $query->where('id', '!=', $exceptId))
+            ->pluck('icon_name')
+            ->filter()
+            ->all();
+
+        return array_values(array_diff(config('label-trees.icons', []), $usedIcons));
+    }
 
     /**
      * Get the attributes that should be cast.

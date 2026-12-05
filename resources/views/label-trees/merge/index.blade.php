@@ -13,7 +13,7 @@
 @section('content')
 <div class="container" id="merge-label-trees-index-container">
      <div class="col-sm-8 col-sm-offset-2 col-lg-6 col-lg-offset-3">
-        <h2>Merge a label tree into <a href="{{route('label-trees', $tree->id)}}">{{$tree->name}}</a></h2>
+        <h2>Merge a label tree into <a href="{{route('label-trees', $tree->id)}}">@if($tree->icon_name)<i class="fa fa-{{$tree->icon_name}}" aria-hidden="true"></i> @endif{{$tree->name}}</a></h2>
         <p>
             Choose a label tree to merge.
         </p>

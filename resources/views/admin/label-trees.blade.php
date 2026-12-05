@@ -10,7 +10,12 @@
 <div class="list-group">
     @forelse ($trees as $tree)
         <a class="list-group-item" href="{{route('label-trees', $tree->id)}}" title="Show the label tree {{$tree->name}}">
-            <h4 class="list-group-item-heading">{{$tree->name}}</h4>
+            <h4 class="list-group-item-heading">
+                @if($tree->icon_name)
+                    <i class="fa fa-{{$tree->icon_name}}" aria-hidden="true"></i>
+                @endif
+                {{$tree->name}}
+            </h4>
             @if($tree->description)
                 <p class="list-group-item-text">{{$tree->description}}</p>
             @endif
