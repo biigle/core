@@ -49,6 +49,9 @@ class LabelTreeController extends Controller
     /**
      * Get icons that are unavailable for a label tree name.
      *
+    * The client supplies the current name because it may differ from the persisted name while editing.
+    * When editing, tree_id identifies the tree so it and its versions are excluded from collisions.
+     *
      * @param Request $request
      * @return array{unavailable: array<int, string>}
      */
@@ -57,7 +60,6 @@ class LabelTreeController extends Controller
         $validated = $request->validate([
             'name' => 'nullable|string|max:256',
             'tree_id' => 'nullable|integer',
-            'upstream_label_tree_id' => 'nullable|integer',
         ]);
 
         $tree = null;
@@ -74,11 +76,6 @@ class LabelTreeController extends Controller
             $unavailableIcons = $versions->pluck('icon_name')->filter()->all();
         } else {
             $this->authorize('create', LabelTree::class);
-        }
-
-        if (isset($validated['upstream_label_tree_id'])) {
-            $upstreamTree = LabelTree::findOrFail($validated['upstream_label_tree_id']);
-            $this->authorize('access', $upstreamTree);
         }
 
         $name = $validated['name'] ?? '';

@@ -116,7 +116,6 @@
     const availabilityConflict = document.getElementById('icon-availability-conflict');
     const availabilityError = document.getElementById('icon-availability-error');
     const availableIcons = @json($availableIcons);
-    const upstreamLabelTreeId = @json($upstreamLabelTree?->id);
     let unavailableIcons = iconOptions.map((option) => option.dataset.iconName).filter((icon) => !availableIcons.includes(icon));
     let requestId = 0;
     let debounceTimeout;
@@ -147,9 +146,6 @@
         updateIconOptions(true);
 
         const params = new URLSearchParams({name: nameInput.value});
-        if (upstreamLabelTreeId) {
-            params.set('upstream_label_tree_id', upstreamLabelTreeId);
-        }
 
         fetch(`{{ url('api/v1/label-trees/icon-availability') }}?${params}`, {
             headers: {'Accept': 'application/json'},

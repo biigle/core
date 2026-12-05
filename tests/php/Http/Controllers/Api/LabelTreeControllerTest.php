@@ -308,7 +308,7 @@ class LabelTreeControllerTest extends ApiTestCase
             ->assertJsonPath('unavailable', [$icons[0]]);
     }
 
-    public function testIconAvailabilityForTreeUpdateAndFork()
+    public function testIconAvailabilityForTreeUpdate()
     {
         $icons = config('label-trees.icons');
         $tree = LabelTreeTest::create(['name' => 'Current name', 'icon_name' => $icons[0]]);
@@ -326,16 +326,12 @@ class LabelTreeControllerTest extends ApiTestCase
             ->assertOk()
             ->assertJsonPath('unavailable', [$icons[1], $icons[2]]);
 
-        $upstream = LabelTreeTest::create([
-            'name' => 'Fork source',
-            'visibility' => Visibility::PUBLIC,
-            'icon_name' => $icons[3],
-        ]);
-        $this->getJson('/api/v1/label-trees/icon-availability?name=Fork%20source&upstream_label_tree_id='.$upstream->id)
+        LabelTreeTest::create(['name' => 'Fork source', 'icon_name' => $icons[3]]);
+        $this->getJson('/api/v1/label-trees/icon-availability?name=Fork%20source')
             ->assertOk()
             ->assertJsonPath('unavailable', [$icons[3]]);
 
-        $this->getJson('/api/v1/label-trees/icon-availability?name=Renamed%20fork&upstream_label_tree_id='.$upstream->id)
+        $this->getJson('/api/v1/label-trees/icon-availability?name=Renamed%20fork')
             ->assertOk()
             ->assertJsonPath('unavailable', []);
     }
