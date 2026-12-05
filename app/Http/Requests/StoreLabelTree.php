@@ -84,10 +84,6 @@ class StoreLabelTree extends FormRequest
             $availableIcons = LabelTree::availableIconNames($this->input('name'));
 
             if (is_null($iconName)) {
-                if ($this->upstreamLabelTree) {
-                    $availableIcons = array_values(array_diff($availableIcons, [$this->upstreamLabelTree->icon_name]));
-                }
-
                 if (count($availableIcons) === 0) {
                     $validator->errors()->add('icon_name', 'No unused icons remain for this name. Choose a different name for the label tree.');
                     return;
@@ -95,11 +91,6 @@ class StoreLabelTree extends FormRequest
 
                 $iconName = $availableIcons[array_rand($availableIcons)];
                 $this->merge(['icon_name' => $iconName]);
-            }
-
-            if ($this->upstreamLabelTree && $iconName === $this->upstreamLabelTree->icon_name) {
-                $validator->errors()->add('icon_name', 'Choose a different icon than the source label tree.');
-                return;
             }
 
             if (LabelTree::where('name', $this->input('name'))->where('icon_name', $iconName)->exists()) {

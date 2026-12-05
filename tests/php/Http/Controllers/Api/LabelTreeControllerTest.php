@@ -334,6 +334,10 @@ class LabelTreeControllerTest extends ApiTestCase
         $this->getJson('/api/v1/label-trees/icon-availability?name=Fork%20source&upstream_label_tree_id='.$upstream->id)
             ->assertOk()
             ->assertJsonPath('unavailable', [$icons[3]]);
+
+        $this->getJson('/api/v1/label-trees/icon-availability?name=Renamed%20fork&upstream_label_tree_id='.$upstream->id)
+            ->assertOk()
+            ->assertJsonPath('unavailable', []);
     }
 
     public function testStore()
@@ -505,6 +509,7 @@ class LabelTreeControllerTest extends ApiTestCase
     public function testStoreFork()
     {
         $baseTree = LabelTreeTest::create([
+            'name' => 'Fork source',
             'visibility' => Visibility::PRIVATE,
         ]);
         $baseParent = LabelTest::create(['label_tree_id' => $baseTree->id]);
@@ -531,11 +536,13 @@ class LabelTreeControllerTest extends ApiTestCase
             ->postJson('/api/v1/label-trees', [
                 'upstream_label_tree_id' => $baseTree->id,
                 'name' => 'abc',
+                'icon_name' => $baseTree->icon_name,
                 'visibility' => Visibility::PUBLIC->value,
                 'description' => 'my description',
             ])
             // Members can fork private trees.
             ->assertSuccessful();
+        $this->assertSame($baseTree->icon_name, LabelTree::orderBy('id', 'desc')->first()->icon_name);
 
         $this->beGuest();
         $baseTree->visibility = Visibility::PUBLIC;

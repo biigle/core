@@ -75,10 +75,6 @@ class LabelTreesController extends Controller
         $iconOptions = config('label-trees.icons');
         $availableIcons = LabelTree::availableIconNames(old('name', $upstreamLabelTree->name ?? ''));
 
-        if ($upstreamLabelTree) {
-            $availableIcons = array_values(array_diff($availableIcons, [$upstreamLabelTree->icon_name]));
-        }
-
         $selectedIconName = old('icon_name') ?? (count($availableIcons)
             ? $availableIcons[array_rand($availableIcons)]
             : null);

@@ -79,7 +79,6 @@ class LabelTreeController extends Controller
         if (isset($validated['upstream_label_tree_id'])) {
             $upstreamTree = LabelTree::findOrFail($validated['upstream_label_tree_id']);
             $this->authorize('access', $upstreamTree);
-            $unavailableIcons[] = $upstreamTree->icon_name;
         }
 
         $name = $validated['name'] ?? '';
