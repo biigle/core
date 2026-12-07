@@ -75,7 +75,7 @@ export default {
             let file;
             try {
                 file = await selector(parser);
-            } catch (e) {
+            } catch {
                 MessageStore.danger('The metadata files could not be selected.');
                 return;
             }

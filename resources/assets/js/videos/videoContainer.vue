@@ -752,7 +752,7 @@ export default {
             ctx.drawImage(this.video, 0, 0);
             try {
                 ctx.getImageData(0, 0, 1, 1);
-            } catch (e) {
+            } catch {
                 this.hasCrossOriginError = true;
             }
         },

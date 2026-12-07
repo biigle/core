@@ -105,7 +105,7 @@ export default {
             let file;
             try {
                 file = await selector(parser);
-            } catch (e) {
+            } catch {
                 this.success = false;
                 this.error = 'The metadata files could not be selected.';
                 return;
