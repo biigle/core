@@ -5,6 +5,13 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
+/**
+ * Adds icons to existing label trees and ensures icons are unique per name.
+ *
+ * Existing trees receive an available configured icon before the composite
+ * unique index is added. This lets users distinguish trees that share a name
+ * and prevents future duplicate name/icon pairs.
+ */
 return new class extends Migration {
     public function up(): void
     {

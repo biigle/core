@@ -83,7 +83,6 @@ class StoreLabelTree extends FormRequest
             $iconName = $this->input('icon_name');
             $availableIcons = LabelTree::availableIconNames($this->input('name'));
 
-            // Happens if all available options in the icon picker a greyed out because they're all used
             if (is_null($iconName)) {
                 if (count($availableIcons) === 0) {
                     $validator->errors()->add('icon_name', 'No unused icons remain for this name. Choose a different name for the label tree.');

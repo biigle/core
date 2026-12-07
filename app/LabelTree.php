@@ -27,6 +27,13 @@ class LabelTree extends Model
 {
     use HasFactory;
 
+    /**
+     * Register a creation hook that assigns an icon when none was provided.
+     *
+     * The hook runs before an Eloquent insert, so model creation paths such as
+     * creating a version also get a name-available icon by default. If no
+     * icons remain for the name, the icon stays null.
+     */
     protected static function booted(): void
     {
         static::creating(function (LabelTree $tree) {

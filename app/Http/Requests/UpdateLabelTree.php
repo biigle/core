@@ -43,7 +43,14 @@ class UpdateLabelTree extends FormRequest
     }
 
     /**
-     * Configure the validator instance.
+     * Validate icon availability for the tree's effective name and versions.
+     *
+     * A name change is propagated to every version, so check that the
+     * resulting name and icons do not conflict with other trees or with the
+     * tree's own versions. Assign an available icon if the effective icon is
+     * null, and report conflicts as validation errors before saving. The
+     * database constraint remains the final safeguard against concurrent
+     * requests.
      *
      * @param \Illuminate\Validation\Validator $validator
      * @return void

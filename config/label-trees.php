@@ -1,7 +1,9 @@
 <?php
 
 return [
-
+    /**
+     * Pool of icons that label trees can be identified with if they share the same name
+     */
     'icons' => [
         'anchor',
         'award',
