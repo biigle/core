@@ -5,12 +5,14 @@
     "dev": "vite",
     "build": "vite build",
     "prod": "vite build",
-    "lint": "eslint --ext .js,.vue resources/assets/js/"
+    "lint": "eslint resources/assets/js/"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@vitejs/plugin-vue": "^6.0.7",
     "eslint": "^10.16.0",
     "eslint-plugin-vue": "^10.11.1",
+    "globals": "^17.15.0",
     "laravel-echo": "^2.0.2",
     "laravel-vite-plugin": "^3.1.0",
     "pusher-js": "^7.5.0",
