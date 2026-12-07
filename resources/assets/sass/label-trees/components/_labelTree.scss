@@ -105,15 +105,15 @@
     white-space: nowrap;
     width: 100%;
 
-    &:hover,
-    &:focus,
-    &.is-selected:not(:disabled) {
+    &:hover:not([aria-disabled="true"]),
+    &:focus:not([aria-disabled="true"]),
+    &.is-selected:not([aria-disabled="true"]) {
         background-color: #333;
         color: #fff;
         text-decoration: none;
     }
 
-    &:disabled {
+    &[aria-disabled="true"] {
         background-color: #111;
         color: #888;
         cursor: not-allowed;

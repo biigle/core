@@ -48,7 +48,7 @@
                     </summary>
                     <ul class="dropdown-menu label-tree-icon-picker__menu" role="listbox" aria-label="Available icons">
                         <li v-for="icon in icons" :key="icon">
-                            <button type="button" class="label-tree-icon-picker__option" role="option" :aria-selected="iconName === icon" :aria-disabled="unavailableIcons.includes(icon)" :disabled="unavailableIcons.includes(icon)" @click="selectIcon(icon)">
+                            <button type="button" class="label-tree-icon-picker__option" role="option" :aria-selected="iconName === icon" :aria-disabled="unavailableIcons.includes(icon)" @click="selectIcon(icon)">
                             <i class="fa" :class="'fa-' + icon" aria-hidden="true"></i>
                             @{{icon.replace('-', ' ')}}
                             </button>
@@ -64,7 +64,6 @@
                         <option value="{{$id}}">{{$name}}</option>
                     @endforeach
                 </select>
-                <br>
                 <input class="form-control input-sm label-tree-description" type="text" title="Label tree description" placeholder="Description" v-model="description"/>
                 <input class="hidden" type="submit" name="submit">
             </div>

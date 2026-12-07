@@ -15,6 +15,12 @@
     .label-tree-name {
         width: 300px;
     }
+
+    .form-group > select.form-control,
+    .form-group > .label-tree-description {
+        display: block;
+        margin-top: 15px;
+    }
 }
 
 .label-tree-buttons {

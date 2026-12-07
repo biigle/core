@@ -102,6 +102,10 @@ export default {
             this.visibility = this.labelTree.visibility;
         },
         selectIcon(icon) {
+            if (this.unavailableIcons.includes(icon)) {
+                return;
+            }
+
             this.iconName = icon;
             this.$refs.iconPicker.open = false;
         },
