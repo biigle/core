@@ -37,7 +37,7 @@ export function getGuidelineShape(mode) {
  **/
 let isInvalidShape = function (feature) {
     let geometry = feature.getGeometry();
-    let points = [];
+    let points;
     switch (geometry.getType()) {
         case 'Circle':
             return parseInt(geometry.getRadius()) === 0;

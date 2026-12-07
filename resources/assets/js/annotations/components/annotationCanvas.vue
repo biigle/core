@@ -566,7 +566,7 @@ export default {
             let removeCallback = () => {
                 try {
                     this.annotationSource.removeFeature(e.feature);
-                } catch (e) {
+                } catch {
                     // If this failed, the feature was already removed.
                     // Do nothing in this case.
                 }
@@ -617,7 +617,7 @@ export default {
                 removeCallback = () => {
                     try {
                         this.labelbotSource.removeFeature(e.feature);
-                    } catch (e) {
+                    } catch {
                         // If this failed, the feature was already removed.
                         // Do nothing in this case.
                     }

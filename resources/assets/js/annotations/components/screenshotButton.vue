@@ -159,7 +159,7 @@ export default {
         makeBlob(canvas) {
             try {
                 canvas = trimCanvas(canvas);
-            } catch (error) {
+            } catch {
                 return Promise.reject('Could not create screenshot. Maybe the image is not loaded yet?');
             }
 
