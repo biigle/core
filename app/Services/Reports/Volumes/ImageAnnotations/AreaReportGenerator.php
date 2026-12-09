@@ -290,19 +290,23 @@ class AreaReportGenerator extends AnnotationReportGenerator
                 // $a and $b are *double* the lengths of the semi-major axis and the
                 // semi-minor axis, respectively.
                 // See: https://www.math.hmc.edu/funfacts/ffiles/10006.3.shtml
-                //    ___D___
+                //
+                // The four points are the end points of the two axes in (counter-)
+                // clockwise order, i.e. A and C are the ends of one axis and B and D
+                // are the ends of the other axis:
+                //    ___B___
                 //   /   |   \
                 //  /    b    \
                 // |     |     |
-                // A--a--•-----B
+                // A--a--•-----C
                 // |     |     |
                 //  \    |    /
-                //   \___C___/
+                //   \___D___/
 
-                // Distance between A and B.
-                $a = sqrt(pow($points[0] - $points[2], 2) + pow($points[1] - $points[3], 2));
-                // Distance between C and D.
-                $b = sqrt(pow($points[4] - $points[6], 2) + pow($points[5] - $points[7], 2));
+                // Distance between A and C.
+                $a = sqrt(pow($points[0] - $points[4], 2) + pow($points[1] - $points[5], 2));
+                // Distance between B and D.
+                $b = sqrt(pow($points[2] - $points[6], 2) + pow($points[3] - $points[7], 2));
 
                 $annotation->width_px = max($a, $b);
                 $annotation->height_px = min($a, $b);
