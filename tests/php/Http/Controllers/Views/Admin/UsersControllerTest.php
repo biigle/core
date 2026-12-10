@@ -112,7 +112,8 @@ class UsersControllerTest extends TestCase
         $admin = UserTest::create();
         $admin->role = Role::ADMIN;
         $this->be($admin);
-        $response = $this->get('admin/users/edit/999')->assertStatus(404);
+        $missingUserId = User::max('id') + 1;
+        $response = $this->get("admin/users/edit/{$missingUserId}")->assertStatus(404);
     }
 
     public function testEditWhenLoggedIn()
@@ -142,7 +143,8 @@ class UsersControllerTest extends TestCase
         $admin = UserTest::create();
         $admin->role = Role::ADMIN;
         $this->be($admin);
-        $this->get('admin/users/delete/0')->assertStatus(404);
+        $missingUserId = User::max('id') + 1;
+        $this->get("admin/users/delete/{$missingUserId}")->assertStatus(404);
     }
 
     public function testDeleteWhenLoggedIn()
@@ -172,7 +174,8 @@ class UsersControllerTest extends TestCase
         $admin = UserTest::create();
         $admin->role = Role::ADMIN;
         $this->be($admin);
-        $response = $this->get('admin/users/999')->assertStatus(404);
+        $missingUserId = User::max('id') + 1;
+        $response = $this->get("admin/users/{$missingUserId}")->assertStatus(404);
     }
 
     public function testShowWhenLoggedIn()
