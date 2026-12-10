@@ -122,4 +122,49 @@ class AnnotationControllerTest extends ApiTestCase
         $response = $this->get("/api/v1/volumes/{$id}/files/filter/annotations")
             ->assertExactJson([$video->id]);
     }
+
+    public function testIndexCountRestrictionImage()
+    {
+        $id = $this->volume()->id;
+
+        $image1 = ImageTest::create(['volume_id' => $id, 'filename' => 'a.jpg']);
+        ImageAnnotationTest::create(['image_id' => $image1->id]);
+        ImageAnnotationTest::create(['image_id' => $image1->id]);
+        ImageAnnotationTest::create(['image_id' => $image1->id]);
+
+        // An annotation with multiple labels counts as one annotation.
+        $image2 = ImageTest::create(['volume_id' => $id, 'filename' => 'b.jpg']);
+        $annotation = ImageAnnotationTest::create(['image_id' => $image2->id]);
+        ImageAnnotationLabelTest::create(['annotation_id' => $annotation->id]);
+        ImageAnnotationLabelTest::create(['annotation_id' => $annotation->id]);
+
+        $image3 = ImageTest::create(['volume_id' => $id, 'filename' => 'c.jpg']);
+
+        $url = "/api/v1/volumes/{$id}/files/filter/annotations";
+        $this->beGuest();
+
+        $this->get("{$url}?operator=gt&count=2")->assertExactJson([$image1->id]);
+        $this->get("{$url}?operator=eq&count=1")->assertExactJson([$image2->id]);
+        $this->get("{$url}?operator=eq&count=0")->assertExactJson([$image3->id]);
+        $response = $this->get("{$url}?operator=lt&count=3");
+        $this->assertEqualsCanonicalizing([$image2->id, $image3->id], $response->json());
+        $this->getJson("{$url}?operator=gt")->assertStatus(422);
+    }
+
+    public function testIndexCountRestrictionVideo()
+    {
+        $id = $this->volume(['media_type' => MediaType::VIDEO])->id;
+
+        $video1 = VideoTest::create(['volume_id' => $id, 'filename' => 'a.mp4']);
+        VideoAnnotationTest::create(['video_id' => $video1->id]);
+        VideoAnnotationTest::create(['video_id' => $video1->id]);
+
+        $video2 = VideoTest::create(['volume_id' => $id, 'filename' => 'b.mp4']);
+
+        $url = "/api/v1/volumes/{$id}/files/filter/annotations";
+        $this->beGuest();
+
+        $this->get("{$url}?operator=gt&count=1")->assertExactJson([$video1->id]);
+        $this->get("{$url}?operator=lt&count=2")->assertExactJson([$video2->id]);
+    }
 }
