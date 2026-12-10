@@ -56,7 +56,7 @@ class LabelTree extends Model
     public function getIconNameAttribute($value)
     {
         if (!is_null($this->version_id)) {
-            return $this->version?->labelTree?->icon_name ?? $value;
+            return $this->version?->labelTree->icon_name ?? $value;
         }
 
         return $value;

@@ -87,7 +87,7 @@ class LabelTreeController extends Controller
         return [
             'unavailable' => array_values(array_intersect(
                 config('label-trees.icons'),
-                array_unique(array_filter($unavailableIcons))
+                array_unique($unavailableIcons)
             )),
         ];
     }
