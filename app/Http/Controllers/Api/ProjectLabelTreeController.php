@@ -54,8 +54,8 @@ class ProjectLabelTreeController extends Controller
         $this->authorize('access', $project);
 
         return $project->labelTrees()
-            ->select('id', 'name', 'icon_name', 'description')
-            ->with('labels')
+            ->select('id', 'name', 'icon_name', 'description', 'version_id')
+            ->with(['labels', 'version.labelTree'])
             ->get();
     }
 
@@ -99,12 +99,12 @@ class ProjectLabelTreeController extends Controller
         $public = LabelTree::publicTrees()
             ->select('id', 'name', 'icon_name', 'description', 'version_id')
             ->where('name', 'ilike', "%{$name}%")
-            ->with('version')
+            ->with('version.labelTree')
             ->get();
         $authorized = $project->authorizedLabelTrees()
             ->select('id', 'name', 'icon_name', 'description', 'version_id')
             ->where('name', 'ilike', "%{$name}%")
-            ->with('version')
+            ->with('version.labelTree')
             ->get();
 
         return $public->merge($authorized)->unique('id')->all();

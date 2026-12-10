@@ -209,6 +209,8 @@ class LabelTreeImportTest extends TestCase
         $this->assertNotNull($newVersionedTree);
         $this->assertEquals($this->labelTree->uuid, $newVersionedTree->uuid);
         $this->assertEquals($version->labelTree->uuid, $newVersionedTree->version->labelTree->uuid);
+        $this->assertNull($newVersionedTree->getRawOriginal('icon_name'));
+        $this->assertSame($newVersionedTree->version->labelTree->icon_name, $newVersionedTree->icon_name);
     }
 
     public function testPerformVersionedTreesMasterExists()

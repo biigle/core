@@ -42,7 +42,7 @@ class LabelTreeController extends Controller
         return LabelTree::accessibleBy($request->user())
             ->orderByDesc('id')
             ->select('id', 'name', 'icon_name', 'description', 'created_at', 'updated_at', 'version_id')
-            ->with('version')
+            ->with('version.labelTree')
             ->get();
     }
 
@@ -64,30 +64,24 @@ class LabelTreeController extends Controller
 
         $tree = null;
         $excludedIds = [];
-        $unavailableIcons = [];
 
         if (isset($validated['tree_id'])) {
             $tree = LabelTree::findOrFail($validated['tree_id']);
             $this->authorize('update', $tree);
-
-            $versions = LabelTree::whereIn('version_id', $tree->versions()->pluck('id'))
-                ->get(['id', 'icon_name']);
-            $excludedIds = $versions->pluck('id')->push($tree->id)->all();
-            $unavailableIcons = $versions->pluck('icon_name')->filter()->all();
+            $excludedIds = [$tree->id];
         } else {
             $this->authorize('create', LabelTree::class);
         }
 
         $name = $validated['name'] ?? '';
+        $unavailableIcons = [];
         if ($name !== '') {
-            $unavailableIcons = array_merge(
-                $unavailableIcons,
-                LabelTree::where('name', $name)
-                    ->when($excludedIds, fn ($query) => $query->whereNotIn('id', $excludedIds))
-                    ->pluck('icon_name')
-                    ->filter()
-                    ->all()
-            );
+            $unavailableIcons = LabelTree::where('name', $name)
+                ->whereNull('version_id')
+                ->when($excludedIds, fn ($query) => $query->whereNotIn('id', $excludedIds))
+                ->pluck('icon_name')
+                ->filter()
+                ->all();
         }
 
         return [

@@ -2,11 +2,13 @@
 
 namespace Biigle;
 
+use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 #[WithoutTimestamps]
+#[Hidden(['labelTree'])]
 class LabelTreeVersion extends Model
 {
     use HasFactory;

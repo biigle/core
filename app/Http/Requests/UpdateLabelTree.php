@@ -43,14 +43,13 @@ class UpdateLabelTree extends FormRequest
     }
 
     /**
-     * Validate icon availability for the tree's effective name and versions.
+    * Validate icon availability for the tree's effective name.
      *
-     * A name change is propagated to every version, so check that the
-     * resulting name and icons do not conflict with other trees or with the
-     * tree's own versions. Assign an available icon if the effective icon is
-     * null, and report conflicts as validation errors before saving. The
-     * database constraint remains the final safeguard against concurrent
-     * requests.
+    * Version trees inherit their icon from the master and therefore do not
+    * participate in icon uniqueness. Assign an available icon if the master
+    * has none, and report conflicts as validation errors before saving. The
+    * database constraint remains the final safeguard against concurrent
+    * requests.
      *
      * @param \Illuminate\Validation\Validator $validator
      * @return void
@@ -63,17 +62,13 @@ class UpdateLabelTree extends FormRequest
             }
 
             $name = $this->input('name', $this->tree->name);
-            $versionIds = $this->tree->versions()->pluck('id');
-            $versionTrees = LabelTree::whereIn('version_id', $versionIds)->get(['id', 'icon_name']);
-            $relatedIds = $versionTrees->pluck('id')->push($this->tree->id)->all();
-            $versionIcons = $versionTrees->pluck('icon_name')->filter()->all();
             $externalIcons = LabelTree::where('name', $name)
-                ->whereNotIn('id', $relatedIds)
+                ->whereNull('version_id')
+                ->where('id', '!=', $this->tree->id)
                 ->pluck('icon_name')
                 ->filter()
                 ->all();
-            $blockedIcons = array_values(array_unique(array_merge($versionIcons, $externalIcons)));
-            $availableIcons = array_values(array_diff(config('label-trees.icons'), $blockedIcons));
+            $availableIcons = array_values(array_diff(config('label-trees.icons'), $externalIcons));
             $iconName = $this->input('icon_name', $this->tree->icon_name);
 
             if (is_null($iconName)) {
@@ -86,16 +81,10 @@ class UpdateLabelTree extends FormRequest
                 $this->merge(['icon_name' => $iconName]);
             }
 
-            $versionNameConflict = count(array_intersect($versionIcons, $externalIcons)) > 0;
-
-            if ($versionNameConflict || in_array($iconName, $blockedIcons, true)) {
-                if ($versionNameConflict) {
-                    $message = 'This name conflicts with a label tree version. Choose a different name for the label tree.';
-                } elseif (count($availableIcons) === 0) {
-                    $message = 'No unused icons remain for this name. Choose a different name for the label tree.';
-                } else {
-                    $message = 'This icon is already used by a label tree with this name.';
-                }
+            if (in_array($iconName, $externalIcons, true)) {
+                $message = count($availableIcons) === 0
+                    ? 'No unused icons remain for this name. Choose a different name for the label tree.'
+                    : 'This icon is already used by a label tree with this name.';
                 $validator->errors()->add('icon_name', $message);
             }
         });

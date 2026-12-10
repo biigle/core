@@ -259,12 +259,17 @@ class LabelTreeImport extends Import
 
         return $trees->concat($masterTrees)
             ->map(function ($tree) use (&$usedIcons, $now) {
+                $isVersion = !empty($tree['version']);
                 $availableIcons = array_values(array_diff(
                     LabelTree::availableIconNames($tree['name']),
                     $usedIcons[$tree['name']] ?? []
                 ));
-                $icon = count($availableIcons) ? $availableIcons[array_rand($availableIcons)] : null;
-                $usedIcons[$tree['name']][] = $icon;
+                $icon = $isVersion || count($availableIcons) === 0
+                    ? null
+                    : $availableIcons[array_rand($availableIcons)];
+                if (!$isVersion) {
+                    $usedIcons[$tree['name']][] = $icon;
+                }
 
                 return [
                     'name' => $tree['name'],

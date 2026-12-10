@@ -15,6 +15,9 @@ class ProjectLabelTreeControllerTest extends ApiTestCase
         $p = $this->project();
         $t = $this->labelTree();
         $label = $this->labelRoot();
+        $version = LabelTreeVersionTest::create();
+        $versionTree = LabelTreeTest::create(['version_id' => $version->id]);
+        $p->labelTrees()->attach($versionTree->id);
 
         $this->doTestApiRoute('GET', "/api/v1/projects/{$p->id}/label-trees");
 
@@ -35,6 +38,10 @@ class ProjectLabelTreeControllerTest extends ApiTestCase
             'name' => $label->name,
             'color' => $label->color,
             'parent_id' => $label->parent_id,
+        ]);
+        $response->assertJsonFragment([
+            'id' => $versionTree->id,
+            'icon_name' => $version->labelTree->icon_name,
         ]);
     }
 

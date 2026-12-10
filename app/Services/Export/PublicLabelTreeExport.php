@@ -12,7 +12,7 @@ class PublicLabelTreeExport extends Export
     public function getContent()
     {
         $tree = LabelTree::where('id', $this->ids[0])
-            ->with('version')
+            ->with('version.labelTree')
             ->first();
 
         $tree->makeVisible(['uuid']);

@@ -28,22 +28,38 @@ class LabelTree extends Model
     use HasFactory;
 
     /**
-     * Register a creation hook that assigns an icon when none was provided.
+     * Register a creation hook that assigns an icon to a master tree.
      *
-     * The hook runs before an Eloquent insert, so model creation paths such as
-     * creating a version also get a name-available icon by default. If no
-     * icons remain for the name, the icon stays null.
+     * Version trees keep a null icon and inherit the current icon from their
+     * master tree when read.
      */
     protected static function booted(): void
     {
         static::creating(function (LabelTree $tree) {
-            if (is_null($tree->icon_name)) {
+            if (!is_null($tree->version_id)) {
+                $tree->icon_name = null;
+            } elseif (is_null($tree->icon_name)) {
                 $availableIcons = static::availableIconNames($tree->name);
                 $tree->icon_name = count($availableIcons)
                     ? $availableIcons[array_rand($availableIcons)]
                     : null;
             }
         });
+    }
+
+    /**
+     * Get this tree's icon, inheriting it from the master for version trees.
+     *
+     * @param string|null $value The stored icon name.
+     * @return string|null
+     */
+    public function getIconNameAttribute($value)
+    {
+        if (!is_null($this->version_id)) {
+            return $this->version?->labelTree?->icon_name ?? $value;
+        }
+
+        return $value;
     }
 
     /**
@@ -56,6 +72,7 @@ class LabelTree extends Model
     public static function availableIconNames(string $name, ?int $exceptId = null): array
     {
         $usedIcons = static::where('name', $name)
+            ->whereNull('version_id')
             ->when($exceptId, fn ($query) => $query->where('id', '!=', $exceptId))
             ->pluck('icon_name')
             ->filter()

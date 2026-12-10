@@ -12,7 +12,7 @@ class LabelTreeExport extends Export
      */
     public function getContent()
     {
-        $trees = LabelTree::with('labels', 'version')
+        $trees = LabelTree::with('labels', 'version.labelTree')
             ->with(['members' => function ($query) {
                 $query->select('users.id', 'label_tree_user.role');
             }])

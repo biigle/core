@@ -274,7 +274,7 @@ class LabelTreeControllerTest extends ApiTestCase
         $this->assertSame('My Cool Tree', $tree->fresh()->name);
     }
 
-    public function testUpdateRejectsNameCollisionWithVersionIcon()
+    public function testUpdateIgnoresVersionIconsWhenCheckingNameConflicts()
     {
         $icons = config('label-trees.icons');
         $master = LabelTreeTest::create(['name' => 'Original', 'icon_name' => $icons[0]]);
@@ -293,8 +293,7 @@ class LabelTreeControllerTest extends ApiTestCase
             'icon_name' => $icons[0],
         ]);
 
-        $response->assertStatus(422)->assertJsonValidationErrors('icon_name');
-        $this->assertStringContainsString('Choose a different name', $response->json('errors.icon_name.0'));
+        $response->assertStatus(200);
     }
 
     public function testIconAvailability()
@@ -324,7 +323,7 @@ class LabelTreeControllerTest extends ApiTestCase
         $this->beAdmin();
         $this->getJson('/api/v1/label-trees/icon-availability?name=Target%20name&tree_id='.$tree->id)
             ->assertOk()
-            ->assertJsonPath('unavailable', [$icons[1], $icons[2]]);
+            ->assertJsonPath('unavailable', [$icons[2]]);
 
         LabelTreeTest::create(['name' => 'Fork source', 'icon_name' => $icons[3]]);
         $this->getJson('/api/v1/label-trees/icon-availability?name=Fork%20source')

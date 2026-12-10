@@ -93,7 +93,10 @@ class StoreLabelTree extends FormRequest
                 $this->merge(['icon_name' => $iconName]);
             }
 
-            if (LabelTree::where('name', $this->input('name'))->where('icon_name', $iconName)->exists()) {
+            if (LabelTree::where('name', $this->input('name'))
+                ->whereNull('version_id')
+                ->where('icon_name', $iconName)
+                ->exists()) {
                 $message = count(LabelTree::availableIconNames($this->input('name'))) === 0
                     ? 'No unused icons remain for this name. Choose a different name for the label tree.'
                     : 'This icon is already used by a label tree with this name.';

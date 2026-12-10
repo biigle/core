@@ -21,7 +21,7 @@ class ProjectLabelTreeController extends Controller
 
         $labelTrees = $project->labelTrees()
             ->select('id', 'name', 'icon_name', 'description', 'version_id')
-            ->with('version')
+            ->with('version.labelTree')
             ->get();
 
         $userProject = $request->user()->projects()->where('id', $id)->first();
