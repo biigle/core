@@ -128,7 +128,9 @@ export default {
             let entities = this.entities[name];
             let chosenEntities = this.chosenEntities[name];
 
-            if ((entities.length / 2) > chosenEntities.length) {
+            if (chosenEntities.length === 0) {
+                return '';
+            } else if (chosenEntities.length === entities.length || (entities.length / 2) > chosenEntities.length) {
                 return '?only=' + (chosenEntities.map((e) => e.id).join(',') || -1);
             } else if (entities.length > chosenEntities.length) {
                 return '?except=' + entities

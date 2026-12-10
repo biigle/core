@@ -25,6 +25,7 @@ class PublicLabelTreeExportTest extends TestCase
             'name' => $tree->name,
             'description' => $tree->description,
             'uuid' => $tree->uuid,
+            'icon_name' => $tree->icon_name,
             'version' => null,
             'created_at' => $tree->created_at->toJson(),
             'updated_at' => $tree->updated_at->toJson(),
@@ -46,6 +47,7 @@ class PublicLabelTreeExportTest extends TestCase
             'name' => $tree->name,
             'description' => $tree->description,
             'uuid' => $tree->uuid,
+            'icon_name' => $tree->icon_name,
             'version' => [
                 'id' => $version->id,
                 'name' => $version->name,

@@ -54,6 +54,8 @@ class LabelTreeVersionControllerTest extends ApiTestCase
 
         $versionTree = LabelTree::where('version_id', $version->id)->first();
         $this->assertNotNull($versionTree);
+        $this->assertNull($versionTree->getRawOriginal('icon_name'));
+        $this->assertSame($master->icon_name, $versionTree->icon_name);
         $this->assertSame($master->name, $versionTree->name);
         $this->assertSame('First version.', $versionTree->description);
         $this->assertSame($master->visibility, $versionTree->visibility);
@@ -68,6 +70,12 @@ class LabelTreeVersionControllerTest extends ApiTestCase
         $this->assertNotEquals($labels->pluck('uuid'), $versionLabels->pluck('uuid'));
         $this->assertSame($versionLabels[0]->parent_id, $versionLabels[1]->id);
         $this->assertNull($versionLabels[1]->parent_id);
+
+        $master->icon_name = LabelTree::availableIconNames($master->name)[0];
+        $master->save();
+        $versionTree->refresh();
+        $this->assertNull($versionTree->getRawOriginal('icon_name'));
+        $this->assertSame($master->icon_name, $versionTree->icon_name);
     }
 
     public function testStoreDoi()

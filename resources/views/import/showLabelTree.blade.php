@@ -6,6 +6,7 @@
 <script type="module">
     biigle.$declare('sync.importToken', '{{$token}}');
     biigle.$declare('sync.labelTreeCandidates', {!!$labelTreeCandidates->toJson()!!});
+    biigle.$declare('sync.labelTreeIcons', {!!json_encode($labelTreeIcons)!!});
     biigle.$declare('sync.importLabels', {!!$importLabels->toJson()!!});
     biigle.$declare('sync.labelCandidates', {!!$labelCandidates->toJson()!!});
     biigle.$declare('sync.conflictingParents', {!!$conflictingParents->toJson()!!});
@@ -51,7 +52,20 @@
         <div id="label-tree-import-container">
             @if ($labelTreeCandidatesCount > 0)
                 <h3>Select label trees to import</h3>
-                <entity-chooser v-bind:entities="labelTreeCandidates" v-bind:disabled="success" v-on:select="handleChosenLabelTrees"></entity-chooser>
+                <entity-chooser v-bind:entities="labelTreeCandidates" v-bind:disabled="success" v-on:select="handleChosenLabelTrees">
+                    <template v-slot:icon="{ entity }">
+                        <label-tree-icon-picker
+                            v-if="!entity.version"
+                            :icons="labelTreeIcons"
+                            v-model="entity.icon_name"
+                            :unavailable-icons="getUnavailableIcons(entity)"
+                        ></label-tree-icon-picker>
+                        <i v-else-if="entity.icon_name" class="fa" :class="'fa-' + entity.icon_name" aria-hidden="true"></i>
+                    </template>
+                </entity-chooser>
+                <div v-if="hasUnresolvedIconConflicts" class="alert alert-danger" v-cloak>
+                    Some selected label trees use icons already assigned to a tree with the same name. Choose different icons with the icon pickers before importing.
+                </div>
 
                 <div v-if="hasChosenUsers" class="panel panel-info" v-cloak>
                     <div class="panel-body text-info">
@@ -84,7 +98,7 @@
                     <div class="form-group">
                         <loader v-bind:active="loading" v-cloak></loader>
                         <button type="submit" class="btn btn-default" title="Delete the uploaded import files" v-bind:disabled="loading || null">Discard import</button>
-                        <button type="button" class="btn btn-success" v-on:click.prevent="performImport" v-bind:disabled="(loading || hasNoChosenItems || hasUnresolvedConflicts) || null" v-bind:title="submitTitle">Perform import</button>
+                        <button type="button" class="btn btn-success" v-on:click.prevent="performImport" v-bind:disabled="(loading || hasNoChosenItems || hasUnresolvedConflicts || hasUnresolvedIconConflicts) || null" v-bind:title="submitTitle">Perform import</button>
                     </div>
                 </form>
             </div>

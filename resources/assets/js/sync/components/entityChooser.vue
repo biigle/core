@@ -5,9 +5,16 @@
             :entities="unchosenFilteredEntities"
             :filtering="true"
             :disabled="disabled || null"
+            :icon-slot="Boolean($slots.icon)"
             @select="handleSelect"
             @filter="handleFiltering"
-        ></entity-chooser-list>
+        >
+            <template #icon="{ entity }">
+                <slot name="icon" :entity="entity">
+                    <i v-if="entity.icon" :class="`fa fa-${entity.icon}`"></i>
+                </slot>
+            </template>
+        </entity-chooser-list>
         <div class="entity-chooser-buttons">
             <button
                 class="btn btn-default btn-block"
@@ -26,8 +33,15 @@
             class="entity-chooser-list--right"
             :entities="chosenEntities"
             :disabled="disabled || null"
+            :icon-slot="Boolean($slots.icon)"
             @select="handleDeselect"
-        ></entity-chooser-list>
+        >
+            <template #icon="{ entity }">
+                <slot name="icon" :entity="entity">
+                    <i v-if="entity.icon" :class="`fa fa-${entity.icon}`"></i>
+                </slot>
+            </template>
+        </entity-chooser-list>
     </div>
 </template>
 

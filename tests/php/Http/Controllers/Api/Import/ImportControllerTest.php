@@ -118,7 +118,10 @@ class ImportControllerTest extends ApiTestCase
 
     public function testUpdateLabelTreeImport()
     {
-        $this->makeImportMock(LabelTreeImport::class)->shouldReceive('perform')->once();
+        $this->makeImportMock(LabelTreeImport::class)
+            ->shouldReceive('perform')
+            ->once()
+            ->with(null, null, [], [], []);
 
         $this->beGlobalAdmin();
         $this->put('/api/v1/import/abc123')->assertStatus(200);
@@ -129,7 +132,7 @@ class ImportControllerTest extends ApiTestCase
         $this->makeImportMock(LabelTreeImport::class)
             ->shouldReceive('perform')
             ->once()
-            ->with([1, 2, 3], null, [], []);
+            ->with([1, 2, 3], null, [], [], []);
 
         $this->beGlobalAdmin();
         $this->putJson('/api/v1/import/abc123', ['only_label_trees' => 'abc'])
@@ -145,7 +148,7 @@ class ImportControllerTest extends ApiTestCase
         $this->makeImportMock(LabelTreeImport::class)
             ->shouldReceive('perform')
             ->once()
-            ->with(null, [1, 2, 3], [], []);
+            ->with(null, [1, 2, 3], [], [], []);
 
         $this->beGlobalAdmin();
         $this->putJson('/api/v1/import/abc123', ['only_labels' => 'abc'])
@@ -161,7 +164,7 @@ class ImportControllerTest extends ApiTestCase
         $this->makeImportMock(LabelTreeImport::class)
             ->shouldReceive('perform')
             ->once()
-            ->with(null, null, [1 => 'import', 2 => 'existing'], []);
+            ->with(null, null, [1 => 'import', 2 => 'existing'], [], []);
 
         $this->beGlobalAdmin();
         $this->putJson('/api/v1/import/abc123', ['name_conflicts' => 'abc'])
@@ -180,7 +183,7 @@ class ImportControllerTest extends ApiTestCase
         $this->makeImportMock(LabelTreeImport::class)
             ->shouldReceive('perform')
             ->once()
-            ->with(null, null, [], [1 => 'import', 2 => 'existing']);
+            ->with(null, null, [], [1 => 'import', 2 => 'existing'], []);
 
         $this->beGlobalAdmin();
         $this->putJson('/api/v1/import/abc123', ['parent_conflicts' => 'abc'])
@@ -191,6 +194,24 @@ class ImportControllerTest extends ApiTestCase
             ->putJson('/api/v1/import/abc123', [
                 'parent_conflicts' => [1 => 'import', 2 => 'existing'],
             ])
+            ->assertStatus(200);
+    }
+
+    /**
+     * The import API validates and forwards selected label tree icons.
+     */
+    public function testUpdateLabelTreeImportIcons()
+    {
+        $icon = config('label-trees.icons')[0];
+        $this->makeImportMock(LabelTreeImport::class)
+            ->shouldReceive('perform')
+            ->once()
+            ->with(null, null, [], [], [1 => $icon]);
+
+        $this->beGlobalAdmin();
+        $this->putJson('/api/v1/import/abc123', ['label_tree_icons' => [1 => 'not-an-icon']])
+            ->assertStatus(422);
+        $this->putJson('/api/v1/import/abc123', ['label_tree_icons' => [1 => $icon]])
             ->assertStatus(200);
     }
 

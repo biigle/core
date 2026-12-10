@@ -1,9 +1,11 @@
 <template>
-    <div class="entity-chooser-list" :class="classObject">
+    <div class="entity-chooser-list" :class="[classObject, {'entity-chooser-list--icon-slot': iconSlot}]">
         <input type="text" class="form-control entity-chooser-list-search" placeholder="Filter..." v-model="filterQuery" v-if="filtering" :disabled="disabled || null">
         <ul>
             <li v-for="e in entities" :key="e.id" @click="select(e)">
-                <i v-if="e.icon" :class="`fa fa-${e.icon}`"></i>
+                <span @click.stop>
+                    <slot name="icon" :entity="e"></slot>
+                </span>
                 <span v-text="e.name" :title="e.name"></span>
                 <span><br><span class="text-muted" v-text="e.description" :title="e.description"></span></span>
             </li>
@@ -32,6 +34,10 @@ export default {
             default: false,
         },
         disabled: {
+            type: Boolean,
+            default: false,
+        },
+        iconSlot: {
             type: Boolean,
             default: false,
         },

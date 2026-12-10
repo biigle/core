@@ -48,6 +48,18 @@ class LabelTreeTest extends ModelTestCase
         self::create(['uuid' => 'c796ccec-c746-308f-8009-9f1f68e2aa62']);
     }
 
+    public function testIconNameAndNameAreUniqueTogether()
+    {
+        $attributes = [
+            'name' => 'Repeated name',
+            'icon_name' => config('label-trees.icons')[0],
+        ];
+        self::create($attributes);
+
+        $this->expectException(QueryException::class);
+        self::create($attributes);
+    }
+
     public function testMembers()
     {
         $user = UserTest::create();

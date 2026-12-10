@@ -124,6 +124,8 @@ class TrackObject extends Job implements ShouldQueue
     {
         return FileCache::get($annotation->video, function ($video, $path) use ($annotation) {
             $script = config('videos.object_tracker_script');
+            $inputPath = null;
+            $outputPath = null;
 
             try {
                 $inputPath = $this->createInputJson($annotation, $path);
@@ -131,7 +133,7 @@ class TrackObject extends Job implements ShouldQueue
                 $output = $this->python("{$script} {$inputPath} {$outputPath}");
                 $keyframes = json_decode(File::get($outputPath), true);
             } catch (Exception $e) {
-                $input = File::get($inputPath);
+                $input = $inputPath ? File::get($inputPath) : '';
                 throw new Exception("Input: {$input}\n".$e->getMessage());
             } finally {
                 if (isset($inputPath)) {

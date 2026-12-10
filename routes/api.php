@@ -119,6 +119,8 @@ $router->get('labels/{id}/video-annotations', [
 
 $router->get('label-sources/{id}/find', 'LabelSourceController@find');
 
+$router->get('label-trees/icon-availability', 'LabelTreeController@iconAvailability');
+
 $router->resource('label-trees', 'LabelTreeController', [
     'only' => ['index', 'show', 'store', 'update', 'destroy'],
     'parameters' => ['label-trees' => 'id'],

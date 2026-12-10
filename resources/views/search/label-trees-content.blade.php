@@ -11,7 +11,7 @@
                 @if ($tree instanceof \Biigle\FederatedSearchModel)
                     <a href="{{$tree->url}}" title="Show {{$tree->name}} in the external BIIGLE instance" onclick="return confirm('You are now being redirected to an external BIIGLE instance.');">{{$tree->name}}</a> <i class="fa fa-external-link-alt" title="This project is from another BIIGLE instance"></i>
                 @else
-                    <a href="{{route('label-trees', $tree->id)}}" title="Show {{$tree->name}}">{{$tree->name}}</a>
+                    <a href="{{route('label-trees', $tree->id)}}" title="Show {{$tree->name}}">@if($tree->icon_name)<i class="fa fa-{{$tree->icon_name}}" aria-hidden="true"></i> @endif{{$tree->name}}</a>
                 @endif
             </span>
             @if ($tree->visibility === Biigle\Enums\Visibility::PRIVATE)

@@ -90,7 +90,7 @@ class ImportController extends Controller
     {
         $importLabelTreesCount = $import->getImportLabelTrees()->count();
 
-        $labelTreeCandidates = $import->getLabelTreeImportCandidates()
+        $labelTreeCandidates = $import->getLabelTreeImportCandidatesWithIcons()
             ->map(function ($item) {
                 unset($item['labels']);
 
@@ -115,6 +115,7 @@ class ImportController extends Controller
         $excludedLabelTreeCandidatesCount = $importLabelTreesCount - $labelTreeCandidatesCount;
 
         $adminRoleId = Role::ADMIN->value;
+        $labelTreeIcons = config('label-trees.icons', []);
 
         return view('import.showLabelTree', compact(
             'importLabelTreesCount',
@@ -127,6 +128,7 @@ class ImportController extends Controller
             'excludedLabelTreeCandidatesCount',
             'userCandidates',
             'adminRoleId',
+            'labelTreeIcons',
             'token'
         ));
     }

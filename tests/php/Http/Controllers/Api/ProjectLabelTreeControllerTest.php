@@ -18,6 +18,9 @@ class ProjectLabelTreeControllerTest extends ApiTestCase
         $p = $this->project();
         $t = $this->labelTree();
         $label = $this->labelRoot();
+        $version = LabelTreeVersionTest::create();
+        $versionTree = LabelTreeTest::create(['version_id' => $version->id]);
+        $p->labelTrees()->attach($versionTree->id);
 
         $this->doTestApiRoute('GET', "/api/v1/projects/{$p->id}/label-trees");
 
@@ -38,6 +41,10 @@ class ProjectLabelTreeControllerTest extends ApiTestCase
             'name' => $label->name,
             'color' => $label->color,
             'parent_id' => $label->parent_id,
+        ]);
+        $response->assertJsonFragment([
+            'id' => $versionTree->id,
+            'icon_name' => $version->labelTree->icon_name,
         ]);
     }
 
@@ -74,12 +81,14 @@ class ProjectLabelTreeControllerTest extends ApiTestCase
         $response->assertJsonFragment([[
             'id' => $authorized->id,
             'name' => $authorized->name,
+            'icon_name' => $authorized->icon_name,
             'description' => $authorized->description,
             'version' => null,
         ]]);
         $response->assertJsonFragment([[
             'id' => $public->id,
             'name' => $public->name,
+            'icon_name' => $public->icon_name,
             'description' => $public->description,
             'version' => $version->toArray(),
         ]]);
@@ -124,18 +133,21 @@ class ProjectLabelTreeControllerTest extends ApiTestCase
         $response->assertJsonFragment([[
             'id' => $authorized->id,
             'name' => $authorized->name,
+            'icon_name' => $authorized->icon_name,
             'description' => $authorized->description,
             'version' => null,
         ]]);
         $response->assertJsonFragment([[
             'id' => $public->id,
             'name' => $public->name,
+            'icon_name' => $public->icon_name,
             'description' => $public->description,
             'version' => $version->toArray(),
         ]]);
         $response->assertJsonMissing([[
             'id' => $private->id,
             'name' => $private->name,
+            'icon_name' => $private->icon_name,
             'description' => $private->description,
             'version' => null,
         ]]);

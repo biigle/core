@@ -149,7 +149,7 @@ export default {
     },
     methods: {
         generateChildMap(labels) {
-            let childMap = {};
+            let childMap = {null: []};
             labels.forEach(function (label) {
                 if (childMap.hasOwnProperty(label.parent_id)) {
                     childMap[label.parent_id].push(label);

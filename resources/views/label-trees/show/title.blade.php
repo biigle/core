@@ -40,18 +40,29 @@
     @can('update', $tree)
         <form v-if="editing" v-cloak class="form-inline label-tree-info-form" v-on:submit.prevent="saveChanges">
             <div class="form-group">
-                <input class="form-control label-tree-name" type="text" title="Label tree name" placeholder="Name" v-model="name"/>
+                <div class="label-tree-name-row">
+                    <label-tree-icon-picker
+                        :icons="icons"
+                        :model-value="iconName"
+                        :unavailable-icons="unavailableIcons"
+                        :availability-error="iconAvailabilityError"
+                        @update:model-value="iconName = $event"
+                        @toggle="handleIconPickerToggle"
+                        @type="handleIconPickerType"
+                    ></label-tree-icon-picker>
+                    <input class="form-control label-tree-name" type="text" title="Label tree name" placeholder="Name" v-model="name"/>
+                </div>
                 <select class="form-control" title="Label tree visibility" v-model="visibility">
                     @foreach ($visibilities as $id => $name)
                         <option value="{{$id}}">{{$name}}</option>
                     @endforeach
                 </select>
-                <br>
                 <input class="form-control input-sm label-tree-description" type="text" title="Label tree description" placeholder="Description" v-model="description"/>
                 <input class="hidden" type="submit" name="submit">
             </div>
         </form>
         <h2 v-else class="limit-text">
+            <i v-if="iconName" class="fa" :class="'fa-' + iconName" aria-hidden="true"></i>
             <span v-if="false">{{$tree->name}}</span>
             <span v-text="name" v-cloak></span>
             <small class="label label-default label-hollow" @if(!$private) v-cloak @endif title="This label tree is private" v-if="isPrivate">Private</small>
@@ -66,6 +77,9 @@
         </h2>
     @else
         <h2 class="limit-text">
+            @if($tree->icon_name)
+                <i class="fa fa-{{$tree->icon_name}}" aria-hidden="true"></i>
+            @endif
             {{$tree->name}}
             @if ($private)
                 <small class="label label-default label-hollow" title="This label tree is private">Private</small>
