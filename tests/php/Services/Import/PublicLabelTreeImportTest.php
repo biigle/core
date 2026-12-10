@@ -78,18 +78,55 @@ class PublicLabelTreeImportTest extends TestCase
     public function testPerform()
     {
         $import = $this->getDefaultImport();
+        $icon = $this->labelTree->getRawOriginal('icon_name');
+        $this->labelTree->delete();
         $tree = $import->perform();
-        $this->assertEquals(2, LabelTree::count());
+        $this->assertEquals(1, LabelTree::count());
         $this->assertEquals($this->labelTree->name, $tree->name);
+        $this->assertEquals($icon, $tree->getRawOriginal('icon_name'));
         $this->assertEquals($this->labelTree->description, $tree->description);
         $this->assertEquals(Visibility::PRIVATE, $tree->visibility);
         $this->assertNotEquals($this->labelTree->id, $tree->id);
         $this->assertNotEquals($this->labelTree->uuid, $tree->uuid);
     }
 
+    /**
+     * An imported tree with a new UUID must not reuse an existing name+icon pair.
+     */
+    public function testPerformRejectsDuplicateTreeIcon()
+    {
+        $import = $this->getDefaultImport();
+        $path = "{$this->destination}/label_tree.json";
+        $tree = json_decode(File::get($path), true);
+        $tree['uuid'] = (string) \Ramsey\Uuid\Uuid::uuid4();
+        File::put($path, json_encode($tree));
+
+        $this->expectException(\Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException::class);
+        $this->expectExceptionMessage('already exists');
+        $import->perform();
+    }
+
+    /**
+     * A public archive without an icon receives an available icon on import.
+     */
+    public function testPerformChoosesIconWhenArchiveHasNone()
+    {
+        $import = $this->getDefaultImport();
+        $path = "{$this->destination}/label_tree.json";
+        $archiveTree = json_decode(File::get($path), true);
+        unset($archiveTree['icon_name']);
+        File::put($path, json_encode($archiveTree));
+        $this->labelTree->delete();
+
+        $tree = $import->perform();
+
+        $this->assertContains($tree->getRawOriginal('icon_name'), config('label-trees.icons'));
+    }
+
     public function testPerformLabels()
     {
         $import = $this->getDefaultImport();
+        $this->labelTree->delete();
         $tree = $import->perform();
         $newParent = $tree->labels()->where('name', $this->labelParent->name)->first();
         $this->assertNotNull($newParent);

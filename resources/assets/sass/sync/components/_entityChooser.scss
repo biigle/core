@@ -25,6 +25,11 @@
             padding-left: 30px;
         }
 
+        &.entity-chooser-list--icon-slot li {
+            overflow: visible;
+            white-space: normal;
+        }
+
         ul {
             list-style: none;
             padding: 0;

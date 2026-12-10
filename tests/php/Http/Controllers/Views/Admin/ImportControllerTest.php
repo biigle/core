@@ -7,6 +7,7 @@ use Biigle\Services\Export\LabelTreeExport;
 use Biigle\Services\Export\UserExport;
 use Biigle\Services\Export\VolumeExport;
 use Biigle\Services\Import\ArchiveManager;
+use Biigle\Tests\LabelTreeTest;
 use Illuminate\Http\UploadedFile;
 use Storage;
 
@@ -65,6 +66,26 @@ class ImportControllerTest extends ApiTestCase
         $this->get("admin/import/{$token}")
             ->assertStatus(200)
             ->assertViewIs('import.showLabelTree');
+    }
+
+    /**
+     * Candidate label trees expose the reusable icon picker in the import list.
+     */
+    public function testShowLabelTreeImportWithIconPicker()
+    {
+        $tree = LabelTreeTest::create();
+        $export = new LabelTreeExport([$tree->id]);
+        $path = $export->getArchive();
+        $tree->delete();
+        $file = new UploadedFile($path, 'biigle_label_tree_export.zip', 'application/zip', null, true);
+        $manager = new ArchiveManager;
+        $token = $manager->store($file);
+
+        $this->beGlobalAdmin();
+        $this->get("admin/import/{$token}")
+            ->assertStatus(200)
+            ->assertViewIs('import.showLabelTree')
+            ->assertSee('label-tree-icon-picker');
     }
 
     public function testShowVolumeImport()

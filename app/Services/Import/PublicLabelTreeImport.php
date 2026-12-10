@@ -9,6 +9,7 @@ use DB;
 use Illuminate\Support\Collection;
 use Ramsey\Uuid\Uuid;
 use SplFileObject;
+use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
 class PublicLabelTreeImport extends Import
 {
@@ -28,6 +29,7 @@ class PublicLabelTreeImport extends Import
             $importTree = $this->getImportLabelTree();
             $tree = new LabelTree;
             $tree->name = $importTree['name'];
+            $tree->icon_name = $this->getImportIconName();
             $tree->description = $importTree['description'];
             $tree->uuid = Uuid::uuid4();
             $tree->visibility = Visibility::PRIVATE;
@@ -36,6 +38,26 @@ class PublicLabelTreeImport extends Import
 
             return $tree;
         });
+    }
+
+    /**
+     * Get the icon name from the archive and reject an existing name+icon pair.
+     *
+     * @return string|null
+     */
+    protected function getImportIconName()
+    {
+        $importTree = $this->getImportLabelTree();
+        $icon = $importTree['icon_name'] ?? null;
+        if (is_null($icon)) {
+            return null;
+        }
+
+        if (!in_array($icon, LabelTree::availableIconNames($importTree['name']))) {
+            throw new UnprocessableEntityHttpException("A label tree with the name '{$importTree['name']}' and icon '{$icon}' already exists. Choose a different icon.");
+        }
+
+        return $icon;
     }
 
     /**

@@ -89,6 +89,48 @@ class LabelTreeImportTest extends TestCase
         $this->assertEquals($this->labelTree->name, $trees[0]['name']);
     }
 
+    /**
+     * A missing archive icon gets a random available choice for the admin picker.
+     */
+    public function testGetLabelTreeImportCandidatesWithIconsChoosesDefault()
+    {
+        $import = $this->getDefaultImport();
+        $path = "{$this->destination}/label_trees.json";
+        $trees = json_decode(File::get($path), true);
+        unset($trees[0]['icon_name']);
+        File::put($path, json_encode($trees));
+        $this->labelTree->delete();
+
+        $candidates = $import->getLabelTreeImportCandidatesWithIcons();
+
+        $this->assertContains($candidates[0]['icon_name'], config('label-trees.icons'));
+        $this->assertArrayHasKey('unavailable_icons', $candidates[0]);
+    }
+
+    /**
+     * An imported tree with a new UUID must not reuse an existing name and icon pair.
+     */
+    public function testPerformRejectsDuplicateTreeIcon()
+    {
+        $import = $this->getDefaultImport();
+        $path = "{$this->destination}/label_trees.json";
+        $trees = json_decode(File::get($path), true);
+        $trees[0]['uuid'] = (string) Uuid::uuid4();
+        $trees[0]['labels'] = [];
+        File::put($path, json_encode($trees));
+
+        $this->expectException(\Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException::class);
+        $this->expectExceptionMessage('already exists');
+
+        $import->perform(
+            [$this->labelTree->id],
+            [],
+            [],
+            [],
+            [$this->labelTree->id => $this->labelTree->icon_name]
+        );
+    }
+
     public function testGetLabelImportCandidates()
     {
         $import = $this->getDefaultImport();
@@ -160,14 +202,17 @@ class LabelTreeImportTest extends TestCase
     public function testPerformTrees()
     {
         $import = $this->getDefaultImport();
+        $selectedIcon = collect(config('label-trees.icons'))
+            ->first(fn ($icon) => $icon !== $this->labelTree->getRawOriginal('icon_name'));
         $this->labelTree->delete();
-        $map = $import->perform();
+        $map = $import->perform(null, null, [], [], [$this->labelTree->id => $selectedIcon]);
 
         $newTree = LabelTree::orderByDesc('id')->first();
         $expect = [$this->labelTree->id => $newTree->id];
         $this->assertEquals($expect, $map['labelTrees']);
         $this->assertEquals($this->labelTree->uuid, $newTree->uuid);
         $this->assertEquals($this->labelTree->name, $newTree->name);
+        $this->assertEquals($selectedIcon, LabelTree::where('id', $newTree->id)->value('icon_name'));
         $this->assertEquals($this->labelTree->description, $newTree->description);
         $this->assertEquals(Visibility::PRIVATE, $newTree->visibility);
 
@@ -193,6 +238,39 @@ class LabelTreeImportTest extends TestCase
         ];
         $this->assertEquals($expect, $members);
         $this->assertCount(2, $map['users']);
+    }
+
+    /**
+     * Duplicate name+icon pairs inside one selected archive are rejected.
+     */
+    public function testPerformRejectsDuplicateIconsWithinImport()
+    {
+        $import = $this->getDefaultImport();
+        $path = "{$this->destination}/label_trees.json";
+        $trees = json_decode(File::get($path), true);
+        $treeId = $trees[0]['id'];
+        $icon = $trees[0]['icon_name'];
+        $duplicate = $trees[0];
+        $duplicate['id'] = $treeId + 1000;
+        $duplicate['uuid'] = (string) Uuid::uuid4();
+        $duplicate['labels'] = [];
+        $duplicate['members'] = [];
+        $trees[0]['labels'] = [];
+        $trees[0]['members'] = [];
+        $trees[] = $duplicate;
+        File::put($path, json_encode($trees));
+        $this->labelTree->delete();
+
+        $this->expectException(\Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException::class);
+        $this->expectExceptionMessage('already exists');
+
+        $import->perform(
+            [$treeId, $duplicate['id']],
+            [],
+            [],
+            [],
+            [$treeId => $icon, $duplicate['id'] => $icon]
+        );
     }
 
     public function testPerformVersionedTrees()

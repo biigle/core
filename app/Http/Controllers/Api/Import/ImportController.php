@@ -11,6 +11,7 @@ use Biigle\Services\Import\VolumeImport;
 use Biigle\Volume;
 use Exception;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
@@ -63,6 +64,7 @@ class ImportController extends Controller
      * @apiParam (User import parameters) {array} only (optional) Array of user IDs to import.
      *
      * @apiParam (Label tree import parameters) {array} only_label_trees (optional) Array of label trees IDs to import.
+    * @apiParam (Label tree import parameters) {object} label_tree_icons (optional) Map of imported label tree IDs to their selected icon names.
      * @apiParam (Label tree import parameters) {array} only_labels (optional) Array of label IDs to import.
      * @apiParam (Label tree import parameters) {array} name_conflicts (optional) Array that specifies how label name conflicts should be resolved either `'import'` or `'existing'` for each conflicting label. Example: `[10 => 'import']` uses the imported name of the label with ID 10.
      * @apiParam (Label tree import parameters) {array} parent_conflicts (optional) Array that specifies how label parent conflicts should be resolved either `'import'` or `'existing'` for each conflict. See `name_conflicts` for an example.
@@ -151,6 +153,8 @@ class ImportController extends Controller
         $this->validate($request, [
             'only_label_trees' => 'filled|array',
             'only_label_trees.*' => 'int',
+            'label_tree_icons' => 'array',
+            'label_tree_icons.*' => ['nullable', 'string', Rule::in(config('label-trees.icons', []))],
             'only_labels' => 'filled|array',
             'only_labels.*' => 'int',
             'name_conflicts' => 'array',
@@ -163,7 +167,8 @@ class ImportController extends Controller
             $request->input('only_label_trees'),
             $request->input('only_labels'),
             $request->input('name_conflicts', []),
-            $request->input('parent_conflicts', [])
+            $request->input('parent_conflicts', []),
+            $request->input('label_tree_icons', [])
         );
     }
 

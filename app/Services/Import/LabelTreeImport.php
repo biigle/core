@@ -36,12 +36,13 @@ class LabelTreeImport extends Import
      * @param array|null $onlyLabels IDs of the label import candidates to limit the import to.
      * @param array $nameConflictResolution Array mapping label IDs to 'import' or 'existing' for how to resolve name conflicts.
      * @param array $parentConflictResolution Array mapping label IDs to 'import' or 'existing' for how to resolve parent conflicts.
+     * @param array $treeIcons Array mapping imported tree IDs to selected icon names.
      * @return array Array containing 'labelTrees', 'labels' and 'users', mapping external IDs (from the import file) to IDs of the database.
      */
-    public function perform(?array $onlyTrees = null, ?array $onlyLabels = null, array $nameConflictResolution = [], array $parentConflictResolution = [])
+    public function perform(?array $onlyTrees = null, ?array $onlyLabels = null, array $nameConflictResolution = [], array $parentConflictResolution = [], array $treeIcons = [])
     {
-        return DB::transaction(function () use ($onlyTrees, $onlyLabels, $nameConflictResolution, $parentConflictResolution) {
-            $insertTrees = $this->getInsertLabelTrees($onlyTrees);
+        return DB::transaction(function () use ($onlyTrees, $onlyLabels, $nameConflictResolution, $parentConflictResolution, $treeIcons) {
+            $insertTrees = $this->getInsertLabelTrees($onlyTrees, $treeIcons);
             $labelTreeIdMap = $this->insertLabelTrees($insertTrees);
 
             $this->insertLabelTreeVersions($insertTrees, $labelTreeIdMap);
@@ -96,6 +97,54 @@ class LabelTreeImport extends Import
 
         // Use values() to discard the original keys.
         return $trees->whereNotIn('uuid', $existing)->values();
+    }
+
+    /**
+     * Get import candidates with an initial icon choice and existing icon conflicts.
+     *
+     * @return Collection
+     */
+    public function getLabelTreeImportCandidatesWithIcons()
+    {
+        $trees = $this->getLabelTreeImportCandidates();
+        $reservedIcons = $trees
+            ->filter(fn ($tree) => empty($tree['version']) && !empty($tree['icon_name']))
+            ->groupBy('name')
+            ->map(fn ($trees) => $trees->pluck('icon_name')->unique()->all());
+        $assignedIcons = [];
+
+        return $trees->map(function ($tree) use ($reservedIcons, &$assignedIcons) {
+            $tree['import_name'] = $tree['name'];
+            $tree['unavailable_icons'] = [];
+
+            if (empty($tree['version'])) {
+                $availableIcons = LabelTree::availableIconNames($tree['name']);
+                $tree['unavailable_icons'] = array_values(array_diff(
+                    config('label-trees.icons', []),
+                    $availableIcons
+                ));
+                if (!empty($tree['icon_name']) && !in_array($tree['icon_name'], config('label-trees.icons', []))) {
+                    $tree['unavailable_icons'][] = $tree['icon_name'];
+                }
+
+                if (empty($tree['icon_name'])) {
+                    $availableIcons = array_values(array_diff(
+                        $availableIcons,
+                        $reservedIcons->get($tree['name'], []),
+                        $assignedIcons[$tree['name']] ?? []
+                    ));
+                    $tree['icon_name'] = count($availableIcons)
+                        ? $availableIcons[array_rand($availableIcons)]
+                        : null;
+                }
+
+                if (!empty($tree['icon_name'])) {
+                    $assignedIcons[$tree['name']][] = $tree['icon_name'];
+                }
+            }
+
+            return $tree;
+        })->values();
     }
 
     /**
@@ -242,7 +291,7 @@ class LabelTreeImport extends Import
      *
      * @return Collection
      */
-    protected function getInsertLabelTrees($onlyTrees)
+    protected function getInsertLabelTrees($onlyTrees, array $treeIcons = [])
     {
         $now = Carbon::now();
         $candidates = $this->getLabelTreeImportCandidates();
@@ -255,19 +304,37 @@ class LabelTreeImport extends Import
         $masterTrees = $candidates->whereIn('id', $masterTreeIdsMissing)
             ->whereNotIn('id', $trees->pluck('id'));
 
+        $treesToInsert = $trees->concat($masterTrees);
+        $reservedIcons = $treesToInsert
+            ->filter(fn ($tree) => empty($tree['version']))
+            ->groupBy('name')
+            ->map(fn ($trees) => $trees
+                ->map(fn ($tree) => $treeIcons[$tree['id']] ?? ($tree['icon_name'] ?? null))
+                ->filter()
+                ->unique()
+                ->values()
+                ->all());
         $usedIcons = [];
 
-        return $trees->concat($masterTrees)
-            ->map(function ($tree) use (&$usedIcons, $now) {
+        return $treesToInsert
+            ->map(function ($tree) use (&$usedIcons, $now, $treeIcons, $reservedIcons) {
                 $isVersion = !empty($tree['version']);
-                $availableIcons = array_values(array_diff(
-                    LabelTree::availableIconNames($tree['name']),
-                    $usedIcons[$tree['name']] ?? []
-                ));
-                $icon = $isVersion || count($availableIcons) === 0
-                    ? null
-                    : $availableIcons[array_rand($availableIcons)];
-                if (!$isVersion) {
+                $icon = $isVersion ? null : ($treeIcons[$tree['id']] ?? ($tree['icon_name'] ?? null));
+
+                if (!$isVersion && is_null($icon)) {
+                    $availableIcons = array_values(array_diff(
+                        LabelTree::availableIconNames($tree['name']),
+                        $usedIcons[$tree['name']] ?? [],
+                        $reservedIcons->get($tree['name'], [])
+                    ));
+                    $icon = count($availableIcons) ? $availableIcons[array_rand($availableIcons)] : null;
+                }
+
+                if (!$isVersion && !is_null($icon)) {
+                    if (!in_array($icon, LabelTree::availableIconNames($tree['name'])) || in_array($icon, $usedIcons[$tree['name']] ?? [])) {
+                        throw new UnprocessableEntityHttpException("A label tree with the name '{$tree['name']}' and icon '{$icon}' already exists. Choose a different icon.");
+                    }
+
                     $usedIcons[$tree['name']][] = $icon;
                 }
 
