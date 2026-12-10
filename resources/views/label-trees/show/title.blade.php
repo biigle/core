@@ -41,22 +41,15 @@
         <form v-if="editing" v-cloak class="form-inline label-tree-info-form" v-on:submit.prevent="saveChanges">
             <div class="form-group">
                 <div class="label-tree-name-row">
-                    <details class="label-tree-icon-picker" ref="iconPicker" @toggle="handleIconPickerToggle" @focusout="handleIconPickerFocusout" @keydown="handleIconPickerKeydown">
-                    <summary class="label-tree-icon-picker__button btn btn-default" aria-label="Label tree icon">
-                        <i class="fa" :class="iconName ? 'fa-' + iconName : 'fa-icons'" aria-hidden="true"></i>
-                        <span>@{{iconName ? iconName.replace('-', ' ') : 'Choose icon'}}</span>
-                    </summary>
-                    <ul class="dropdown-menu label-tree-icon-picker__menu" role="listbox" aria-label="Available icons">
-                        <li v-for="icon in icons" :key="icon">
-                            <button type="button" class="label-tree-icon-picker__option" role="option" :aria-selected="iconName === icon" :aria-disabled="unavailableIcons.includes(icon)" @click="selectIcon(icon)">
-                            <i class="fa" :class="'fa-' + icon" aria-hidden="true"></i>
-                            @{{icon.replace('-', ' ')}}
-                            </button>
-                        </li>
-                        <li v-if="icons.length && unavailableIcons.length === icons.length" class="label-tree-icon-picker__notice">No unused icons remain for this name. Choose a different name for the label tree.</li>
-                        <li v-if="iconAvailabilityError" class="label-tree-icon-picker__notice">Could not check icon availability. Please try again.</li>
-                    </ul>
-                    </details>
+                    <label-tree-icon-picker
+                        :icons="icons"
+                        :model-value="iconName"
+                        :unavailable-icons="unavailableIcons"
+                        :availability-error="iconAvailabilityError"
+                        @update:model-value="iconName = $event"
+                        @toggle="handleIconPickerToggle"
+                        @type="handleIconPickerType"
+                    ></label-tree-icon-picker>
                     <input class="form-control label-tree-name" type="text" title="Label tree name" placeholder="Name" v-model="name"/>
                 </div>
                 <select class="form-control" title="Label tree visibility" v-model="visibility">

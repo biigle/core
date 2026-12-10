@@ -2,6 +2,7 @@
 import {Dropdown} from 'uiv';
 import EditorMixin from '@/core/mixins/editor.vue';
 import LabelTreesApi from '@/core/api/labelTree.js';
+import LabelTreeIconPicker from './components/labelTreeIconPicker.vue';
 import LoaderMixin from '@/core/mixins/loader.vue';
 import Messages from '@/core/messages/store.js';
 import {handleErrorResponse} from '@/core/messages/store.js';
@@ -16,6 +17,7 @@ export default {
     ],
     components: {
         dropdown: Dropdown,
+        LabelTreeIconPicker,
     },
     data() {
         return {
@@ -87,8 +89,8 @@ export default {
                     }
                 });
         },
-        handleIconPickerToggle() {
-            if (this.$refs.iconPicker.open) {
+        handleIconPickerToggle(open) {
+            if (open) {
                 clearTimeout(this.iconDebounceTimeout);
                 this.fetchIconOptions();
             }
@@ -101,29 +103,10 @@ export default {
             this.description = this.labelTree.description;
             this.visibility = this.labelTree.visibility;
         },
-        selectIcon(icon) {
-            if (this.unavailableIcons.includes(icon)) {
-                return;
-            }
-
-            this.iconName = icon;
-            this.$refs.iconPicker.open = false;
-        },
-        handleIconPickerFocusout(event) {
-            if (!this.$refs.iconPicker.contains(event.relatedTarget)) {
-                this.$refs.iconPicker.open = false;
-            }
-        },
-        handleIconPickerKeydown(event) {
-            if (!this.$refs.iconPicker.open || event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey) {
-                return;
-            }
-
-            event.preventDefault();
-            this.$refs.iconPicker.open = false;
+        handleIconPickerType(character) {
             const nameInput = this.$el.querySelector('.label-tree-name');
             nameInput.focus();
-            nameInput.setRangeText(event.key, nameInput.selectionStart, nameInput.selectionEnd, 'end');
+            nameInput.setRangeText(character, nameInput.selectionStart, nameInput.selectionEnd, 'end');
             nameInput.dispatchEvent(new Event('input', {bubbles: true}));
         },
         leaveTree() {
