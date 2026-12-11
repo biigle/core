@@ -468,6 +468,7 @@ class ImageAnnotationControllerTest extends ApiTestCase
         ]);
         // We expect no content
         $response->assertStatus(204);
+        $this->assertFalse($this->image->annotations()->whereNot('id', $this->annotation->id)->exists());
     }
 
     public function testStoreValidatePoints()

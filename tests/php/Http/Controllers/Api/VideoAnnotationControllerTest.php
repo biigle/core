@@ -1001,6 +1001,7 @@ class VideoAnnotationControllerTest extends ApiTestCase
         ]);
         // We expect no content
         $response->assertStatus(204);
+        $this->assertFalse($this->video->annotations()->exists());
     }
 
     public function testUpdate()

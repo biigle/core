@@ -225,7 +225,7 @@ class VideoAnnotationController extends Controller
         } else {
             $labels = $labelBotService->getLabelsForAnnotation($annotation, $request->video->volume_id, $request);
             if (empty($labels)) {
-                return response('', 204);
+                return response()->noContent();
             }
             $label = array_shift($labels);
             // Add the remaining suggestions as the labelBOTLabels attribute of the response.

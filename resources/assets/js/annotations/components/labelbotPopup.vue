@@ -162,7 +162,7 @@ export default {
             }
         },
         noLabels() {
-            return this.labels.length === 0;
+            return this.annotation.labelbotNoResults === true;
         },
         classObject() {
             return {
@@ -199,11 +199,11 @@ export default {
     methods: {
         createAndClose(label) {
             this.annotationWithoutLabel = false;
-            // We remove feature and labels because we don't need them anymore
-            // when sending a create request to the controller. 
+            // We remove feature and labelbotNoResults because we don't need them anymore
+            // when sending a create request to the controller.
             // Also this event bypass the save function in the mixin
             // eslint-disable-next-line no-unused-vars
-            const {removeCallback, feature, labels, ...annotation} = this.annotation;
+            const {removeCallback, feature, labelbotNoResults, ...annotation} = this.annotation;
             annotation.label_id = label.id;
             this.$emit('create-restored-labelbot-annotation', { newAnnotation: annotation, removeCallback: removeCallback});
             this.emitClose();

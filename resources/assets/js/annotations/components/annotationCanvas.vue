@@ -220,30 +220,50 @@ export default {
             return this.lastCreatedAnnotation !== null;
         },
         previousButtonTitle() {
+            if (this.labelbotHasPendingRequests) {
+                return 'Can\'t change image while LabelBOT is computing';
+            }
+
+            let title;
             switch (this.annotationMode) {
                 case 'volare':
-                    return 'Previous annotation';
+                    title = 'Previous annotation';
+                    break;
                 case 'lawnmower':
-                    return 'Previous image section';
+                    title = 'Previous image section';
+                    break;
                 case 'randomSampling':
                 case 'regularSampling':
-                    return 'Previous sample location';
+                    title = 'Previous sample location';
+                    break;
                 default:
-                    return 'Previous image';
+                    title = 'Previous image';
             }
+
+            return title + ' 𝗟𝗲𝗳𝘁 𝗮𝗿𝗿𝗼𝘄';
         },
         nextButtonTitle() {
+            if (this.labelbotHasPendingRequests) {
+                return 'Can\'t change image while LabelBOT is computing';
+            }
+
+            let title;
             switch (this.annotationMode) {
                 case 'volare':
-                    return 'Next annotation';
+                    title = 'Next annotation';
+                    break;
                 case 'lawnmower':
-                    return 'Next image section';
+                    title = 'Next image section';
+                    break;
                 case 'randomSampling':
                 case 'regularSampling':
-                    return 'Next sample location';
+                    title = 'Next sample location';
+                    break;
                 default:
-                    return 'Next image';
+                    title = 'Next image';
             }
+
+            return title + ' 𝗥𝗶𝗴𝗵𝘁 𝗮𝗿𝗿𝗼𝘄/𝗦𝗽𝗮𝗰𝗲';
         },
     },
     methods: {

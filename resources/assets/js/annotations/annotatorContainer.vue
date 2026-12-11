@@ -449,11 +449,15 @@ export default {
                     annotation,
                     (annotation) => AnnotationsStore.create(this.imageId, annotation)
                 ).then((annotation) => {
-                    labelBotReturnedNoResults = annotation.labels?.length === 0;
+                    labelBotReturnedNoResults = annotation.labelbotNoResults === true;
                     this.showLabelbotPopup(annotation);
                     return annotation;
                 });
             } else {
+                // LabelBOT may have been turned off while the LabelBOT image was
+                // computed, so these may still be present and must not be sent.
+                delete annotation.feature;
+                delete annotation.labelbotImage;
                 if (!annotation.label_id) {
                     annotation.label_id = this.selectedLabel.id;
                 }

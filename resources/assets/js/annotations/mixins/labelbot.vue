@@ -210,7 +210,7 @@ export default {
                     if (!savedAnnotation) {
                         // We return annotation and not savedAnnotation, because savedAnnotation is null 
                         annotation.feature = feature;
-                        annotation.labels = [];
+                        annotation.labelbotNoResults = true;
                         annotation.shape = shape;
                         annotation.removeCallback = removeCallback;
 
