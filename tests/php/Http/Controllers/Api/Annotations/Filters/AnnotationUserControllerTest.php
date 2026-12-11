@@ -148,4 +148,83 @@ class AnnotationUserControllerTest extends ApiTestCase
         $this->get("/api/v1/volumes/{$tid}/files/filter/annotation-user/{$uid}")
             ->assertExactJson([]);
     }
+
+    public function testIndexCountRestrictionImage()
+    {
+        $tid = $this->volume()->id;
+        $uid = $this->editor()->id;
+
+        // Two annotations of the user, one of them with two labels of the user.
+        $image1 = ImageTest::create(['volume_id' => $tid, 'filename' => 'a.jpg']);
+        $annotation = ImageAnnotationTest::create(['image_id' => $image1->id]);
+        ImageAnnotationLabelTest::create([
+            'annotation_id' => $annotation->id,
+            'user_id' => $uid,
+        ]);
+        ImageAnnotationLabelTest::create([
+            'annotation_id' => $annotation->id,
+            'user_id' => $uid,
+        ]);
+        $annotation = ImageAnnotationTest::create(['image_id' => $image1->id]);
+        ImageAnnotationLabelTest::create([
+            'annotation_id' => $annotation->id,
+            'user_id' => $uid,
+        ]);
+
+        $image2 = ImageTest::create(['volume_id' => $tid, 'filename' => 'b.jpg']);
+        $annotation = ImageAnnotationTest::create(['image_id' => $image2->id]);
+        ImageAnnotationLabelTest::create([
+            'annotation_id' => $annotation->id,
+            'user_id' => $uid,
+        ]);
+
+        // Only an annotation of another user.
+        $image3 = ImageTest::create(['volume_id' => $tid, 'filename' => 'c.jpg']);
+        $annotation = ImageAnnotationTest::create(['image_id' => $image3->id]);
+        ImageAnnotationLabelTest::create([
+            'annotation_id' => $annotation->id,
+            'user_id' => $this->admin()->id,
+        ]);
+
+        $url = "/api/v1/volumes/{$tid}/files/filter/annotation-user/{$uid}";
+        $this->beGuest();
+
+        $this->get("{$url}?operator=gt&count=1")->assertExactJson([$image1->id]);
+        $this->get("{$url}?operator=eq&count=2")->assertExactJson([$image1->id]);
+        $this->get("{$url}?operator=eq&count=1")->assertExactJson([$image2->id]);
+        $response = $this->get("{$url}?operator=lt&count=2");
+        $this->assertEqualsCanonicalizing([$image2->id, $image3->id], $response->json());
+        $this->getJson("{$url}?count=1")->assertStatus(422);
+    }
+
+    public function testIndexCountRestrictionVideo()
+    {
+        $tid = $this->volume(['media_type' => MediaType::VIDEO])->id;
+        $uid = $this->editor()->id;
+
+        $video1 = VideoTest::create(['volume_id' => $tid, 'filename' => 'a.mp4']);
+        foreach (range(1, 2) as $i) {
+            $annotation = VideoAnnotationTest::create(['video_id' => $video1->id]);
+            VideoAnnotationLabelTest::create([
+                'annotation_id' => $annotation->id,
+                'user_id' => $uid,
+            ]);
+        }
+
+        $video2 = VideoTest::create(['volume_id' => $tid, 'filename' => 'b.mp4']);
+        $annotation = VideoAnnotationTest::create(['video_id' => $video2->id]);
+        VideoAnnotationLabelTest::create([
+            'annotation_id' => $annotation->id,
+            'user_id' => $uid,
+        ]);
+
+        $video3 = VideoTest::create(['volume_id' => $tid, 'filename' => 'c.mp4']);
+
+        $url = "/api/v1/volumes/{$tid}/files/filter/annotation-user/{$uid}";
+        $this->beGuest();
+
+        $this->get("{$url}?operator=gt&count=1")->assertExactJson([$video1->id]);
+        $response = $this->get("{$url}?operator=lt&count=2");
+        $this->assertEqualsCanonicalizing([$video2->id, $video3->id], $response->json());
+    }
 }
