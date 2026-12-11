@@ -192,7 +192,7 @@ export default {
             });
         },
         async createLabelbotImage(points) {
-            let screenshot = null;
+            let screenshot;
 
             if (this.video) {
                 screenshot = this.createLabelbotImageFromVideo(points);

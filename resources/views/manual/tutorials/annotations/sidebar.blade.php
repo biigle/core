@@ -36,6 +36,10 @@
             If there already are some annotations with the selected label in the same volume, example annotation patches will be displayed at the bottom of this tab. Use these patches as a reference to decide if the label is actually the one you are looking for. You can disable the example annotations in the <a href="#settings-tab">settings tab</a>.
         </p>
 
+        <p>
+            If a project of the volume has an annotation guideline, the <button class="btn btn-default btn-xs"><i class="fa fa-clipboard-list"></i> Use Guideline</button> button above the label trees can be used to select the guideline. An enforced guideline restricts the labels and shapes that can be used for new annotations. Read more about this in the <a href="{{route('manual-tutorials', ['projects', 'about'])}}#use-a-guideline">annotation guideline</a> section of the projects article.
+        </p>
+
         @mixin('annotationsManualSidebarLabelTrees')
 
         <h3><a name="annotation-modes-tab"></a> <i class="fa fa-th"></i> Annotation Modes</h3>
@@ -147,7 +151,7 @@
         </p>
 
         <p>
-            The label tooltip switch controls the display of a tooltip that appears when you hover your cursor over annotations. The tooltip shows the names of the labels that are attached to these annotations.
+            The label tooltip setting controls when the names of labels attached to annotations are displayed. Choose <i>hover</i> to show a tooltip for annotations below the cursor, <i>always</i> to show draggable tooltips for all visible annotations, or <i>off</i> to hide label tooltips.
         </p>
 
         <p>
@@ -156,7 +160,7 @@
 
         <div class="panel panel-warning">
             <div class="panel-body text-warning">
-                Only one of the label or measure tooltips can be activated at the same time.
+                The measure tooltip and either label tooltip mode cannot be activated at the same time.
             </div>
         </div>
 

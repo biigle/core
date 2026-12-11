@@ -2,6 +2,31 @@ import { rightClick } from '@/annotations/ol/events/condition.js';
 import { noModifierKeys } from '@biigle/ol/events/condition';
 import { DragPan } from '@biigle/ol/interaction';
 
+// Interaction modes of the image annotation tool that create new annotations and the
+// shape they create. Measuring is not included because it creates an annotation only
+// after a conversion.
+export const INTERACTION_MODE_SHAPES = {
+    drawPoint: 'Point',
+    drawRectangle: 'Rectangle',
+    drawAlignedRectangle: 'Rectangle',
+    drawCircle: 'Circle',
+    drawEllipse: 'Ellipse',
+    drawLineString: 'LineString',
+    drawPolygon: 'Polygon',
+    polygonBrush: 'Polygon',
+    magicWand: 'Polygon',
+};
+
+// The annotation guideline restricts the aligned rectangle tool independently of the
+// regular rectangle tool, although both create rectangles.
+export function getGuidelineShape(mode) {
+    if (mode === 'drawAlignedRectangle') {
+        return 'AlignedRectangle';
+    }
+
+    return INTERACTION_MODE_SHAPES[mode];
+}
+
 /**
  * This function checks for invalid annotation shapes.
  *
@@ -12,7 +37,7 @@ import { DragPan } from '@biigle/ol/interaction';
  **/
 let isInvalidShape = function (feature) {
     let geometry = feature.getGeometry();
-    let points = [];
+    let points;
     switch (geometry.getType()) {
         case 'Circle':
             return parseInt(geometry.getRadius()) === 0;
@@ -209,4 +234,32 @@ function addRightClickDragPanToMap(map, condition) {
     });
 }
 
-export { isInvalidShape, clamp, trimCanvas, ScaleLineProperties, UnitMultipliers, UnitNames, addRightClickDragPanToMap };
+const LABEL_TOOLTIP_MODES = Object.freeze({
+    OFF: 'off',
+    HOVER: 'hover',
+    ALWAYS: 'always',
+});
+
+function normalizeLabelTooltipMode(value) {
+    if (value === true || value === 'true' || value === LABEL_TOOLTIP_MODES.HOVER) {
+        return LABEL_TOOLTIP_MODES.HOVER;
+    }
+
+    if (value === LABEL_TOOLTIP_MODES.ALWAYS) {
+        return LABEL_TOOLTIP_MODES.ALWAYS;
+    }
+
+    return LABEL_TOOLTIP_MODES.OFF;
+}
+
+export {
+    isInvalidShape,
+    clamp,
+    trimCanvas,
+    ScaleLineProperties,
+    UnitMultipliers,
+    UnitNames,
+    addRightClickDragPanToMap,
+    LABEL_TOOLTIP_MODES,
+    normalizeLabelTooltipMode,
+};

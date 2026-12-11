@@ -197,7 +197,7 @@ class ModifyPolygonBrush extends Modify {
       let featureGeom = feature.getGeometry();
       try {
         var featurePolygon = turfPolygon(featureGeom.getCoordinates());
-      } catch (e) {
+      } catch {
         // Skip features that can't be represented as polygon.
         return;
       }
@@ -228,7 +228,7 @@ class ModifyPolygonBrush extends Modify {
       let featureGeom = feature.getGeometry();
       try {
         var featurePolygon = turfPolygon(featureGeom.getCoordinates());
-      } catch (e) {
+      } catch {
         // Skip features that can't be represented as polygon.
         return;
       }

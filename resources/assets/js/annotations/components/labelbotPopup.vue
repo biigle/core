@@ -1,7 +1,17 @@
 <template>
-<div
+<annotation-overlay
+    v-slot="{startDrag}"
     class="labelbot-popup"
     :class="classObject"
+    centered
+    dragging-class="labelbot-popup--dragging"
+    :connector-color="connectorColor"
+    :feature="overlayFeature"
+    :gap="overlayOffset"
+    :line-source="lineSource"
+    :map="map"
+    :z-index="overlayZIndex"
+    @dragstart="handleDragStart"
     @mouseenter="handleMouseEnter"
     @mouseleave="handleMouseLeave"
     @mousemove="handleMouseMove"
@@ -18,13 +28,13 @@
         <li v-else
             v-for="(label, index) in labels"
             class="labelbot-label"
-            :class="{'labelbot-label--progress': index === 0 && hasProgressBar}"
+            :class="getLabelClass(index)"
             :key="index"
             @click="selectLabel(index)"
-            :title="`Choose label ${label.name}`"
+            :title="getLabelTitle(label)"
             >
                 <div
-                    v-if="index === 0 && hasProgressBar"
+                    v-if="index === attachedIndex && hasProgressBar"
                     class="labelbot-label__progress-bar"
                     :style="progressBarStyle"
                     @animationend="confirmAndClose"
@@ -32,15 +42,22 @@
                 <div class="labelbot-label__name">
                     <span class="labelbot-label__color" :style="{ backgroundColor: '#'+label.color }"></span>
                     <span>{{ label.name }}</span>
-                    <span class="labelbot-label__keyboard">
-                        <span class="fa fa-keyboard" aria-hidden="true"></span>
-                        <span v-text="index + 1"></span>
+                    <span class="labelbot-label__indicators">
+                        <i
+                            v-if="guideline && !guideline.isEnforced && guideline.hasLabel(label.id)"
+                            class="fa fa-fw fa-clipboard-list"
+                            title="This label is included in the annotation guideline"
+                            ></i>
+                        <span class="labelbot-label__keyboard">
+                            <span class="fa fa-keyboard" aria-hidden="true"></span>
+                            <span v-text="index + 1"></span>
+                        </span>
                     </span>
                 </div>
         </li>
         <li>
             <typeahead
-                :items="allLabels"
+                :items="choosableLabels"
                 class="typeahead--block"
                 more-info="tree.versionedName"
                 placeholder="Find label"
@@ -51,20 +68,17 @@
                 ></typeahead>
         </li>
     </ul>
-</div>
+</annotation-overlay>
 </template>
 
 <script>
+import AnnotationGuideline from '@/core/models/AnnotationGuideline.js';
+import AnnotationOverlay from './annotationOverlay.vue';
 import Events from '@/core/events';
-import Feature from '@biigle/ol/Feature';
 import Keyboard from '@/core/keyboard';
-import LineString from '@biigle/ol/geom/LineString';
-import Overlay from '@biigle/ol/Overlay';
-import Styles from '../stores/styles.js';
 import Typeahead from '@/label-trees/components/labelTypeahead.vue';
 import {debounce} from '@/core/utils.js';
 import {markRaw} from 'vue';
-import {unByKey} from '@biigle/ol/Observable';
 
 // Defined in CSS.
 const OVERLAY_MAX_WIDTH = 300;
@@ -89,6 +103,7 @@ export default {
         'release',
     ],
     components: {
+        annotationOverlay: AnnotationOverlay,
         typeahead: Typeahead,
     },
     props: {
@@ -100,9 +115,26 @@ export default {
             type: Object,
             required: true,
         },
+        feature: {
+            type: Object,
+            default: null,
+        },
+        lineSource: {
+            type: Object,
+            required: true,
+        },
+        map: {
+            type: Object,
+            required: true,
+        },
         timeout: {
             type: Number,
             default: 1,
+        },
+        // The selected annotation guideline.
+        guideline: {
+            validator: AnnotationGuideline.validate,
+            default: null,
         },
     },
     inject: ['labelTrees'],
@@ -112,14 +144,9 @@ export default {
             maybeGetsAttention: false,
             typeaheadFocused: false,
             labelEventEmitted: false,
-            annotationWithoutLabel: false,
-            selectedLabel: null,
-            overlay: null,
-            lineFeature: null,
-            listenerKeys: [],
-            dragging: false,
-            dragStartMousePosition: [0, 0],
-            dragStartOverlayOffset: [0, 0],
+            annotationWithoutLabel: this.annotation.labelbotNoResults === true,
+            // Annotations without LabelBOT results are not in the annotation source.
+            overlayFeature: markRaw(this.feature ?? this.annotation.feature),
         };
     },
     computed: {
@@ -154,22 +181,38 @@ export default {
         isFocused() {
             return this.popupKey === this.focusedPopupKey;
         },
+        choosableLabels() {
+            return this.allLabels.filter(this.canChoose);
+        },
         labels() {
-            if (this.annotation.labels?.length > 0) {
-                return [this.annotation.labels[0].label].concat(this.annotation.labelBOTLabels);
-            } else {
-                return [];
-            }
+            return this.annotation.labelBOTLabels ?? [];
         },
         noLabels() {
             return this.annotation.labelbotNoResults === true;
         },
+        attachedLabel() {
+            return this.annotation.labels?.[0]?.label;
+        },
+        connectorColor() {
+            // The "info" color.
+            return this.noLabels ? '5bc0de' : this.attachedLabel?.color;
+        },
+        // The attached label is not necessarily the top 1 label of LabelBOT because the
+        // backend chooses the first label that is allowed by the annotation guideline.
+        attachedIndex() {
+            return this.labels.findIndex(l => l.id === this.attachedLabel?.id);
+        },
         classObject() {
             return {
                 'labelbot-popup--focused': this.isFocused,
-                'labelbot-popup--dragging': this.dragging,
                 'labelbot-popup--typing': this.typeaheadFocused,
             };
+        },
+        overlayOffset() {
+            return OVERLAY_OFFSET;
+        },
+        overlayZIndex() {
+            return this.isFocused ? 100 : null;
         },
         popupKey() {
             return this.annotation.id ?? this.annotation.feature.ol_uid;
@@ -186,16 +229,6 @@ export default {
             };
         },
     },
-    watch: {
-        dragging() {
-            if (this.dragging && this.shouldHaveProgressBar) {
-                this.shouldHaveProgressBar = false;
-            }
-        },
-        isFocused(isFocused) {
-            this.overlay.getElement().parentNode.style.zIndex = isFocused ? 100 : '';
-        },
-    },
     methods: {
         createAndClose(label) {
             this.annotationWithoutLabel = false;
@@ -208,9 +241,41 @@ export default {
             this.$emit('create-restored-labelbot-annotation', { newAnnotation: annotation, removeCallback: removeCallback});
             this.emitClose();
         },
+        canChoose(label) {
+            if (!this.guideline) {
+                return true;
+            }
+
+            return this.guideline.allowsLabel(label.id)
+                && this.guideline.allowsAnnotationShape(this.annotation.shape, label.id);
+        },
+        getLabelClass(index) {
+            return {
+                'labelbot-label--attached': index === this.attachedIndex,
+                'labelbot-label--progress': index === this.attachedIndex && this.hasProgressBar,
+                'labelbot-label--disabled': !this.canChoose(this.labels[index]),
+                'labelbot-label--muted': this.isOutsideOfGuideline(this.labels[index]),
+            };
+        },
+        // Labels of informational guidelines can be chosen but labels outside of the
+        // guideline are muted (like in the label trees).
+        isOutsideOfGuideline(label) {
+            return this.guideline?.labels.length > 0 && !this.guideline.hasLabel(label.id);
+        },
+        getLabelTitle(label) {
+            if (this.guideline && !this.guideline.allowsLabel(label.id)) {
+                return 'The label cannot be selected because it is not allowed by the annotation guideline';
+            }
+
+            if (!this.canChoose(label)) {
+                return `The annotation guideline does not allow the shape ${this.annotation.shape} for the label ${label.name}`;
+            }
+
+            return `Choose label ${label.name}`;
+        },
         updateAndClose(label) {
-            // Top 1 label is already attached/selected
-            if (this.selectedLabel.id !== label.id) {
+            // The attached label doesn't have to be updated.
+            if (this.attachedLabel?.id !== label.id) {
                 this.$emit('update', {label: label, annotation: this.annotation});
             }
 
@@ -218,7 +283,14 @@ export default {
         },
         confirmAndClose() {
             this.emitClose();
-            Events.emit('labelbot.chose_label_1');
+            this.emitAttachedLabelEvent();
+        },
+        emitAttachedLabelEvent() {
+            if (this.attachedIndex === -1) {
+                Events.emit('labelbot.chose_label_other');
+            } else {
+                Events.emit(`labelbot.chose_label_${this.attachedIndex + 1}`);
+            }
         },
         emitClose() {
             this.labelEventEmitted = true;
@@ -246,6 +318,9 @@ export default {
                     this.shouldHaveProgressBar = false;
                 }
             }, 100, 'labelbot-popup-attention');
+        },
+        handleDragStart() {
+            this.shouldHaveProgressBar = false;
         },
         handleEsc() {
             if (!this.isFocused) return;
@@ -289,144 +364,19 @@ export default {
             this.emitClose();
             Events.emit('labelbot.dismissed');
         },
-        startDrag(e) {
-            this.dragging = true;
-            this.$parent.$el.addEventListener('mousemove', this.handleDrag);
-            this.$parent.$el.addEventListener('mouseup', this.endDrag);
-            this.dragStartMousePosition = [e.clientX, e.clientY];
-            this.dragStartOverlayOffset = this.overlay.getOffset();
-        },
-        handleDrag(e) {
-            // During dragging, update the popup position only by modifying the offset.
-            // The position is updated when dragging ended.
-            this.overlay.setOffset([
-                this.dragStartOverlayOffset[0] + e.clientX - this.dragStartMousePosition[0],
-                this.dragStartOverlayOffset[1] + e.clientY - this.dragStartMousePosition[1],
-            ]);
-            this.lineFeature._updateCoordinates();
-        },
-        endDrag() {
-            this.dragging = false;
-            this.$parent.$el.removeEventListener('mousemove', this.handleDrag);
-            this.$parent.$el.removeEventListener('mouseup', this.endDrag);
-
-            // When dragging is finished, update the popup position to the closest point
-            // on the annotation and recalculate the offset so the popup stays where it
-            // was dragged. This feels most natural during zooming.
-            const currentPosition = this.overlay.getPosition();
-            const currentOffset = this.overlay.getOffset();
-            const resolution = this.overlay.getMap().getView().getResolution();
-            const realPosition = [
-                currentPosition[0] + currentOffset[0] * resolution,
-                currentPosition[1] - currentOffset[1] * resolution,
-            ];
-            const newPosition = this.overlay._annotationGeometry.getClosestPoint(realPosition);
-            this.overlay.setPosition(newPosition);
-            this.overlay.setOffset([
-                (realPosition[0] - newPosition[0]) / resolution,
-                (newPosition[1] - realPosition[1]) / resolution,
-            ]);
-
-        },
-        createOverlay(annotationCanvas) {
-            let annotationFeature;
-            if (this.noLabels) {
-                annotationFeature = this.annotation.feature;
-                this.annotationWithoutLabel = true;
-            } else {
-                annotationFeature = annotationCanvas.annotationSource.getFeatureById(this.annotation.id);
-            }
-            const annotationGeometry = annotationFeature.getGeometry();
-            const annotationExtent = annotationGeometry.getExtent();
-            let popupPosition = [
-                annotationExtent[2],
-                (annotationExtent[1] + annotationExtent[3]) / 2,
-            ];
-
-            const overlay = new Overlay({
-                element: this.$el,
-                positioning: 'center-center',
-                position: popupPosition,
-                offset: [OVERLAY_OFFSET, 0],
-                insertFirst: false, // last added overlay appears on top
-            });
-            this.overlay = markRaw(overlay);
-            this.overlay._annotationGeometry = annotationGeometry;
-            annotationCanvas.map.addOverlay(overlay);
-
-            // Check if the popup must be moved so it is fully contained in the viewport.
-            // This must be done after the element was added to the map so the offsetWidth
-            // and offsetHeight are known.
-            const mapExtent = annotationCanvas.map.getView().calculateExtent(annotationCanvas.map.getSize());
-            const resolution = annotationCanvas.map.getView().getResolution();
-            const shouldSwapX = ((mapExtent[2] - popupPosition[0]) / resolution) < (OVERLAY_OFFSET + this.$el.offsetWidth / 2);
-            if (shouldSwapX) {
-                popupPosition = [annotationExtent[0], popupPosition[1]];
-                overlay.setPosition(popupPosition);
-                overlay.setOffset([-OVERLAY_OFFSET, 0]);
-            }
-
-            // If the annotation is as wide as the viewport, the popup could now overflow
-            // in the other direction. Here is a check if the popup should be moved yet
-            // again so it remains visible.
-            const shouldMoveX = ((popupPosition[0] - mapExtent[0]) / resolution) < (OVERLAY_OFFSET + this.$el.offsetWidth / 2);
-            if (shouldMoveX) {
-                overlay.setOffset([OVERLAY_OFFSET, 0]);
-            }
-
-            const yOverflowBottom = (mapExtent[1] - popupPosition[1]) / resolution + this.$el.offsetHeight / 2;
-            const yOverflowTop = this.$el.offsetHeight / 2 - (mapExtent[3] - popupPosition[1]) / resolution;
-            if (yOverflowBottom > 0) {
-                overlay.setOffset([overlay.getOffset()[0], -yOverflowBottom]);
-            } else if (yOverflowTop > 0) {
-                overlay.setOffset([overlay.getOffset()[0], yOverflowTop]);
-            }
-
-            const line = new LineString([popupPosition, popupPosition]);
-            this.lineFeature = markRaw(new Feature(line));
-            this.lineFeature.set('unselectable', true);
-            if (this.noLabels) {
-                // The "info" color.
-                this.lineFeature.set('color', '5bc0de');
-            } else {
-                this.lineFeature.set('color', this.labels[0].color);
-            }
-            this.lineFeature.setStyle(Styles.editing);
-
-            this.lineFeature._updateCoordinates = () => {
-                const position = overlay.getPosition();
-                const offset = overlay.getOffset();
-                const resolution = annotationCanvas.map.getView().getResolution();
-                const end = [
-                    position[0] + offset[0] * resolution,
-                    position[1] - offset[1] * resolution,
-                ];
-                const start = annotationGeometry.getClosestPoint(end);
-                line.setCoordinates([start, end]);
-            };
-            this.lineFeature._updateCoordinates();
-
-            annotationCanvas.labelbotSource.addFeature(this.lineFeature);
-
-            this.listenerKeys.push(annotationCanvas.map.getView().on('change:resolution', this.lineFeature._updateCoordinates));
-            this.listenerKeys.push(annotationGeometry.on('change', this.lineFeature._updateCoordinates));
-        },
-        selectLabel1() {
+        confirmAttachedLabel() {
             if (this.isFocused) {
                 this.confirmAndClose();
             }
         },
+        selectLabel1() {
+            this.selectLabel(0);
+        },
         selectLabel2() {
-            if (this.isFocused && this.labels[1]) {
-                this.updateAndClose(this.labels[1]);
-                Events.emit('labelbot.chose_label_2');
-            }
+            this.selectLabel(1);
         },
         selectLabel3() {
-            if (this.isFocused && this.labels[2]) {
-                this.updateAndClose(this.labels[2]);
-                Events.emit('labelbot.chose_label_3');
-            }
+            this.selectLabel(2);
         },
         selectTypeaheadLabel(label) {
             if (this.noLabels) {
@@ -437,12 +387,27 @@ export default {
             Events.emit('labelbot.chose_label_other');
         },
         selectLabel(index) {
-            switch (index) {
-                case 0: return this.selectLabel1();
-                case 1: return this.selectLabel2();
-                case 2: return this.selectLabel3();
+            const label = this.labels[index];
+            if (!this.isFocused || !label || !this.canChoose(label)) {
+                return;
             }
-        }
+
+            if (index === this.attachedIndex) {
+                this.confirmAndClose();
+            } else {
+                this.updateAndClose(label);
+                Events.emit(`labelbot.chose_label_${index + 1}`);
+            }
+        },
+    },
+    watch: {
+        feature(feature) {
+            // The feature is removed if the video time changes to a frame without
+            // the annotation. Keep the previous feature in this case.
+            if (feature) {
+                this.overlayFeature = markRaw(feature);
+            }
+        },
     },
     created() {
         if (this.timeout === (TIMEOUTS.length - 1)) {
@@ -454,16 +419,13 @@ export default {
         Keyboard.on('Tab', this.enterTypeahead, 0, 'labelbot');
 
         if (this.labels.length > 0) {
-            this.selectedLabel = this.labels[0];
-            Keyboard.on('Enter', this.selectLabel1, 0, 'labelbot');
+            Keyboard.on('Enter', this.confirmAttachedLabel, 0, 'labelbot');
             Keyboard.on('1', this.selectLabel1, 0, 'labelbot');
             Keyboard.on('2', this.selectLabel2, 0, 'labelbot');
             Keyboard.on('3', this.selectLabel3, 0, 'labelbot');
         }
     },
     mounted() {
-        this.createOverlay(this.$parent);
-
         if (this.noLabels) {
             this.enterTypeahead();
         }
@@ -471,25 +433,23 @@ export default {
         this.$refs.popupTypeahead?.$refs.input?.addEventListener("keydown", this.handleTypeaheadKey);
     },
     beforeUnmount() {
-        this.$parent.map.removeOverlay(this.overlay);
-        this.$parent.labelbotSource.removeFeature(this.lineFeature);
-        this.listenerKeys.forEach(unByKey);
-
         Keyboard.off('Escape', this.handleEsc, 'labelbot');
         Keyboard.off('Backspace', this.deleteLabelAnnotation, 'labelbot');
         Keyboard.off('Tab', this.enterTypeahead, 'labelbot');
 
         if (this.labels.length > 0) {
-            Keyboard.off('Enter', this.selectLabel1, 'labelbot');
+            Keyboard.off('Enter', this.confirmAttachedLabel, 'labelbot');
             Keyboard.off('1', this.selectLabel1, 'labelbot');
             Keyboard.off('2', this.selectLabel2, 'labelbot');
             Keyboard.off('3', this.selectLabel3, 'labelbot');
 
-            // If the popup is closed and no event is sent, 
+            // If the popup is closed and no event is sent,
             // then send the event of chose label_1
             // This also works if the image/video was changed while the popup was open
+            // With an annotation guideline, the attached label is not necessarily
+            // label 1.
             if (!this.labelEventEmitted) {
-                Events.emit('labelbot.chose_label_1');
+                this.emitAttachedLabelEvent();
             }
         }
         // We can't use a plain else here because the annotation may get a label via the typeahead.

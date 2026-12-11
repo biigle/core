@@ -1,5 +1,6 @@
 <script>
 import Annotation from './models/Annotation.js';
+import AnnotationGuideline from '@/core/models/AnnotationGuideline.js';
 import AnnotationsTab from './components/viaAnnotationsTab.vue';
 import Echo from '@/core/echo.js';
 import Events from '@/core/events.js';
@@ -22,6 +23,7 @@ import {handleErrorResponse} from '@/core/messages/store.js';
 import {computed, markRaw} from 'vue';
 import {urlParams as UrlParams} from '@/core/utils.js';
 import {AUTO_PAUSE_INDEFINITE} from './components/settingsTab.vue';
+import {LABEL_TOOLTIP_MODES} from '@/annotations/utils.js';
 
 class VideoError extends Error {}
 class VideoNotProcessedError extends VideoError {}
@@ -71,7 +73,7 @@ export default {
                 showMinimap: true,
                 autoplayDraw: 0,
                 autoPause: 0,
-                showLabelTooltip: false,
+                showLabelTooltip: LABEL_TOOLTIP_MODES.OFF,
                 showMousePosition: false,
                 playbackRate: 1.0,
                 jumpStep: 5.0,
@@ -121,6 +123,9 @@ export default {
             autoPauseTimeout: 0,
             autoPauseTimeoutId: undefined,
             projectIds: [],
+            annotationGuidelines: [],
+            mustUseAnnotationGuideline: false,
+            annotationGuideline: null,
         };
     },
     provide() {
@@ -129,6 +134,14 @@ export default {
         };
     },
     computed: {
+        // Informational guidelines only affect what is shown and are not sent.
+        annotationGuidelineId() {
+            if (this.annotationGuideline?.isEnforced) {
+                return this.annotationGuideline.id;
+            }
+
+            return null;
+        },
         // The native "seeked" event fires before mediabunny has drawn the frame that
         // belongs to currentTime. Until then, the displayed frame may not be the one
         // that annotations would be created at.
@@ -370,6 +383,10 @@ export default {
                 newAnnotation.track = true;
             }
 
+            if (this.annotationGuidelineId) {
+                newAnnotation.guideline_id = this.annotationGuidelineId;
+            }
+
             if (!this.labelbotIsActive) {
                 newAnnotation.label_id = this.selectedLabel.id;
 
@@ -439,6 +456,10 @@ export default {
                 track: annotation.track,
             };
 
+            if (this.annotationGuidelineId) {
+                newAnnotation.guideline_id = this.annotationGuidelineId;
+            }
+
             this.saveAnnotation(newAnnotation, annotation.pendingAnnotation, annotation.track)
                 .then((savedAnnotation) => {
                     if (annotation.track) {
@@ -477,6 +498,9 @@ export default {
         },
         handleDeselectedLabel() {
             this.handleSelectedLabel(null);
+        },
+        handleSelectedAnnotationGuideline(guideline) {
+            this.annotationGuideline = guideline;
         },
         // This is used when the video popout is open and no videoScreen with the delete
         // event handler exists in this window.
@@ -544,7 +568,7 @@ export default {
             annotation.split(time).then(this.addCreatedAnnotation, handleErrorResponse);
         },
         linkAnnotations(annotations) {
-            annotations[0].link(annotations[1])
+            annotations[0].link(annotations[1], this.annotationGuidelineId)
                 .then(() => this.removeAnnotation(annotations[1]))
                 .catch(handleErrorResponse);
         },
@@ -607,7 +631,7 @@ export default {
         },
         attachAnnotationLabel(annotation) {
             annotation
-                .attachAnnotationLabel(this.selectedLabel)
+                .attachAnnotationLabel(this.selectedLabel, this.annotationGuidelineId)
                 .catch(handleErrorResponse);
         },
         swapAnnotationLabel(annotation, options) {
@@ -620,7 +644,7 @@ export default {
 
             // Can't use this.attachAnnotationLabel() because detachAnnotationLabel()
             // should not be called on error.
-            annotation.attachAnnotationLabel(newLabel)
+            annotation.attachAnnotationLabel(newLabel, this.annotationGuidelineId)
                 .then(() => {
                     if (lastLabel) {
                         this.detachAnnotationLabel(annotation, lastLabel);
@@ -773,7 +797,7 @@ export default {
             ctx.drawImage(this.video, 0, 0);
             try {
                 ctx.getImageData(0, 0, 1, 1);
-            } catch (e) {
+            } catch {
                 this.hasCrossOriginError = true;
             }
         },
@@ -1011,6 +1035,9 @@ export default {
         this.user = biigle.$require('videos.user');
         this.videoFilenames = biigle.$require('videos.videoFilenames');
         this.projectIds = biigle.$require('videos.projectIds');
+        this.annotationGuidelines = biigle.$require('videos.annotationGuidelines')
+            .map(g => new AnnotationGuideline(g, shapes));
+        this.mustUseAnnotationGuideline = biigle.$require('videos.mustUseAnnotationGuideline');
 
         this.restoreUrlParams();
         this.video.muted = this.settings.muteVideo;

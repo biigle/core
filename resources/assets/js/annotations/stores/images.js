@@ -87,7 +87,7 @@ class Images {
             this.fxCanvas = fx.canvas();
             this.fxTexture = null;
             this.loadedImageTexture = null;
-        } catch (error) {
+        } catch {
             console.warn('WebGL not supported. Color adjustment disabled.');
         }
 
@@ -453,7 +453,7 @@ class Images {
 
             // JPEG is much faster than default PNG encoding.
             return new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.95));
-        } catch (e) {
+        } catch {
             throw new DecodeTiffError();
         }
     }

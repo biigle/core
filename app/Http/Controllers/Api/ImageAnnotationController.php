@@ -2,6 +2,7 @@
 
 namespace Biigle\Http\Controllers\Api;
 
+use Biigle\Enums\Shape;
 use Biigle\Http\Requests\StoreImageAnnotation;
 use Biigle\Http\Requests\UpdateImageAnnotation;
 use Biigle\Image;
@@ -150,7 +151,7 @@ class ImageAnnotationController extends Controller
      * @apiName StoreImageAnnotations
      * @apiPermission projectEditor
      * @apiDescription Only labels may be used that belong to a label tree used by one of
-     * the projects, the image belongs to. If 'feature_vector' is given instead of 'label_id', the LabelBOT service is used to suggest a label based on the feature vector. The best matching suggestion is attached to the annotation and any further suggestions are returned in the `labelBOTLabels` attribute of the response. If no similar labels are found for the feature vector, the endpoint returns HTTP 204 No Content and does not create an annotation.
+     * the projects, the image belongs to. If 'feature_vector' is given instead of 'label_id', the LabelBOT service is used to suggest a label based on the feature vector. The best matching suggestion (that is allowed by the annotation guideline, if any) is attached to the annotation. All suggestions (including the attached label) are returned in the `labelBOTLabels` attribute of the response, sorted by similarity. If no similar labels are found for the feature vector, the endpoint returns HTTP 204 No Content and does not create an annotation.
      *
      * @apiParam {Number} id The image ID.
      *
@@ -165,6 +166,8 @@ class ImageAnnotationController extends Controller
      * **LineString:** Like rectangle with one or more vertices.
      * **Circle:** The first point is the center of the circle. The third value of the points array is the radius of the circle. A valid points array of a circle might look like this: `[10, 10, 5]`.
      * **Ellipse:** The four points specify the end points of the semi-major and semi-minor axes of the ellipse in (counter-)clockwise ordering (depending on how the ellipse was drawn). So the first point is the end point of axis 1, the second is the end point of axis 2, the third is the other end point of axis 1 and the fourth is the other end point of axis 2.
+     *
+     * @apiParam (Optional arguments) {Number} guideline_id ID of the enforced annotation guideline that applies to the new annotation. The label and shape must be allowed by the guideline. If LabelBOT is used, the best matching suggestion that is allowed by the guideline is attached. Required if all projects of the volume (where the user can create annotations) have an enforced guideline. See the "Get annotation guidelines" endpoint of volumes.
      *
      * @apiParamExample {JSON} Request example (JSON):
      * {
@@ -223,10 +226,14 @@ class ImageAnnotationController extends Controller
             if (empty($labels)) {
                 return response()->noContent();
             }
-            $label = array_shift($labels);
-            // Add the remaining suggestions as the labelBOTLabels attribute of the response.
+            // Add labelBOTlabels attribute to the response.
             $annotation->append('labelBOTLabels');
             $annotation->labelBOTLabels = $labels;
+            $label = $labelBotService->chooseLabelByGuideline(
+                $labels,
+                $request->enum('shape', Shape::class),
+                $request->guideline
+            );
         }
 
         $this->authorize('attach-label', [$annotation, $label]);
@@ -273,6 +280,7 @@ class ImageAnnotationController extends Controller
      * @apiParam {Number} id The annotation ID.
      * @apiParam (Attributes that can be updated) {Number} shape ID of the new shape of the annotation.
      * @apiParam (Attributes that can be updated) {Number[]} points Array of new points of the annotation. The new points will replace the old points. See the "Create a new annotation" endpoint for how the points are interpreted for different shapes.
+     * @apiParam (Optional arguments) {Number} guideline_id ID of the enforced annotation guideline that applies if the shape is changed. The new shape must be allowed by the guideline for all labels of the annotation. Required for a shape change if all projects of the volume (where the user can create annotations) have an enforced guideline. See the "Get annotation guidelines" endpoint of volumes.
      * @apiParamExample {json} Request example (JSON):
      * {
      *    "points": [10, 11, 20, 21],
