@@ -16,6 +16,7 @@
                 ref="trackheaders"
                 :tracks="annotationTracks"
                 :scroll-top="scrollTop"
+                :show-max-n="showMaxN"
                 ></track-headers>
             <current-time
                 v-if="fullHeight"
@@ -100,6 +101,10 @@ export default {
             },
         },
         showThumbnailPreview: {
+            type: Boolean,
+            default: true,
+        },
+        showMaxN: {
             type: Boolean,
             default: true,
         },
@@ -225,7 +230,8 @@ export default {
                 return {
                     id: labelId,
                     label: this.labelMap[labelId],
-                    lanes: this.getAnnotationTrackLanes(map[labelId])
+                    lanes: this.getAnnotationTrackLanes(map[labelId]),
+                    maxN: this.getAnnotationTrackMaxN(map[labelId]),
                 };
             });
         },
@@ -321,6 +327,34 @@ export default {
             });
 
             return lanes;
+        },
+        getAnnotationTrackMaxN(annotations) {
+            // Sweep line over the continuous segments of all annotations.
+            const events = [];
+
+            annotations.forEach((annotation) => {
+                // Pending annotations are not counted.
+                if (annotation.pending) {
+                    return;
+                }
+
+                annotation.timeSegments.forEach(([from, to]) => {
+                    events.push([this.roundTime(from), 1], [this.roundTime(to), -1]);
+                });
+            });
+
+            // At the same time, process starts before ends. An annotation is still
+            // visible in its last frame, so segments that touch there overlap.
+            events.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+
+            let current = 0;
+            let maxN = 0;
+            events.forEach(([, delta]) => {
+                current += delta;
+                maxN = Math.max(maxN, current);
+            });
+
+            return maxN;
         },
         updateHoverTime(time) {
             this.hoverTime = time;
