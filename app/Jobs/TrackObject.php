@@ -131,6 +131,11 @@ class TrackObject extends Job implements ShouldQueue
                 $output = $this->python("{$script} {$inputPath} {$outputPath}");
                 $keyframes = json_decode(File::get($outputPath), true);
             } catch (Exception $e) {
+                // createInputJson() itself may have failed.
+                if (!isset($inputPath)) {
+                    throw $e;
+                }
+
                 $input = File::get($inputPath);
                 throw new Exception("Input: {$input}\n".$e->getMessage());
             } finally {
