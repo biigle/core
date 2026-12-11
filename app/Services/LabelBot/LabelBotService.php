@@ -17,6 +17,7 @@ use DB;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
 use Pgvector\Laravel\Vector;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 
 class LabelBotService
