@@ -8,6 +8,7 @@ use Biigle\Notifications\RegistrationRejected;
 use Biigle\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 
 class UserRegistrationController extends Controller
 {
@@ -40,11 +41,24 @@ class UserRegistrationController extends Controller
             abort(Response::HTTP_NOT_FOUND);
         }
 
-        $user = User::where('role', Role::GUEST)->findOrFail($id);
-        $user->role = Role::EDITOR;
-        $user->save();
+        // Prevent a race between verification and user confirmation, otherwise a user could stay a guest and
+        // be verified and confirmed
+        [$user, $isPromoted] = DB::transaction(function () use ($id) {
+            $user = User::where('role', Role::GUEST)
+                ->lockForUpdate()
+                ->findOrFail($id);
+            $user->registration_approved_at = now();
+            if (!$this->isEmailVerificationEnabled() || $user->hasVerifiedEmail()) {
+                $user->role = Role::EDITOR;
+            }
+            $user->save();
 
-        $user->notify(new RegistrationAccepted);
+            return [$user, $user->role === Role::EDITOR];
+        });
+
+        if ($isPromoted) {
+            $user->notify(new RegistrationAccepted);
+        }
 
         if (!$this->isAutomatedRequest()) {
             if ($request->user()->can('sudo')) {
@@ -55,7 +69,12 @@ class UserRegistrationController extends Controller
 
             return $response
                 ->with('messageType', 'success')
-                ->with('message', 'The user has been accepted as editor');
+                ->with(
+                    'message',
+                    $isPromoted
+                        ? 'The user has been accepted as editor'
+                        : 'The user has been approved but must verify their email address before receiving editor access'
+                );
         }
     }
 
@@ -105,5 +124,15 @@ class UserRegistrationController extends Controller
     protected function isAdminConfirmationEnabled()
     {
         return config('biigle.user_registration_confirmation') && !config('biigle.offline_mode');
+    }
+
+    /**
+     * Determines if email verification is enabled.
+     *
+     * @return bool
+     */
+    protected function isEmailVerificationEnabled()
+    {
+        return config('biigle.email_verification') && !config('biigle.offline_mode');
     }
 }
