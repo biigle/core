@@ -117,7 +117,7 @@ export default{
             const unavailable = new Set(tree.unavailable_icons || []);
             const name = tree.import_name || tree.name;
 
-            this.getTreesToImport().forEach((otherTree) => {
+            this.labelTreeCandidates.forEach((otherTree) => {
                 if (otherTree.id !== tree.id && !otherTree.version && (otherTree.import_name || otherTree.name) === name && otherTree.icon_name) {
                     unavailable.add(otherTree.icon_name);
                 }

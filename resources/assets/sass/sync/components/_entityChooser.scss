@@ -17,15 +17,15 @@
         border-radius: $panel-border-radius;
         overflow-x: auto;
 
-        &.entity-chooser-list--left li {
+        &.entity-chooser-list--left > ul > li {
             padding-right: 30px;
         }
 
-        &.entity-chooser-list--right li {
+        &.entity-chooser-list--right > ul > li {
             padding-left: 30px;
         }
 
-        &.entity-chooser-list--icon-slot li {
+        &.entity-chooser-list--icon-slot > ul > li {
             overflow: visible;
             white-space: normal;
         }
@@ -38,7 +38,7 @@
             flex: 1;
         }
 
-        li {
+        > ul > li {
             border-radius: $list-group-border-radius;
             padding: 5px 10px;
             position: relative;
@@ -49,21 +49,21 @@
     }
 
     .entity-chooser-list:not(.entity-chooser-list--disabled) {
-        &.entity-chooser-list--left li:hover:after {
+        &.entity-chooser-list--left > ul > li:not(:has(.label-tree-icon-picker__menu:hover)):hover:after {
             content: '>';
             position: absolute;
             top: 5px;
             right: 10px;
         }
 
-        &.entity-chooser-list--right li:hover:before {
+        &.entity-chooser-list--right > ul > li:not(:has(.label-tree-icon-picker__menu:hover)):hover:before {
             content: '<';
             position: absolute;
             top: 5px;
             left: 10px;
         }
 
-        li {
+        > ul > li {
             cursor: pointer;
 
             &:hover {
