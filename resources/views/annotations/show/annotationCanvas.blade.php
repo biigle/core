@@ -39,14 +39,14 @@
         <div class="btn-group" v-on:wheel.stop="handleScroll">
             <control-button
                 icon="fa-step-backward"
-                :title="previousButtonTitle + ' 𝗟𝗲𝗳𝘁 𝗮𝗿𝗿𝗼𝘄'"
-                :disabled="modifyInProgress"
+                :title="previousButtonTitle"
+                :disabled="modifyInProgress || labelbotHasPendingRequests"
                 v-on:click="handlePrevious"
                 ></control-button>
             <control-button
                 icon="fa-step-forward"
-                :title="nextButtonTitle + ' 𝗥𝗶𝗴𝗵𝘁 𝗮𝗿𝗿𝗼𝘄/𝗦𝗽𝗮𝗰𝗲'"
-                :disabled="modifyInProgress"
+                :title="nextButtonTitle"
+                :disabled="modifyInProgress || labelbotHasPendingRequests"
                 v-on:click="handleNext"
                 ></control-button>
         </div>
@@ -235,14 +235,15 @@
     </div>
     <labelbot-popup
         v-for="annotation in labelbotOverlays"
-        :key="annotation.id"
+        :key="annotation.id ?? annotation.feature.ol_uid"
         :focused-popup-key="focusedPopupKey"
         :annotation="annotation"
-        :feature="annotationSource.getFeatureById(annotation.id)"
+        :feature="annotation.id ? annotationSource.getFeatureById(annotation.id) : null"
         :line-source="labelbotSource"
         :map="map"
         :timeout="labelbotTimeout"
         :guideline="annotationGuideline"
+        @create-restored-labelbot-annotation="createRestoredLabelbotAnnotation"
         @update="updateLabelbotLabel"
         @close="closeLabelbotPopup"
         @delete="handleDeleteLabelbotAnnotation"

@@ -145,7 +145,7 @@ class VideoAnnotationController extends Controller
      * @apiName StoreVideoAnnotations
      * @apiPermission projectEditor
      * @apiDescription Only labels may be used that belong to a label tree used by
-     * the project to which the video belongs to. If 'feature_vector' is given instead of 'label_id', the LabelBOT service is used to suggest a label based on the feature vector. The best matching suggestion (that is allowed by the annotation guideline, if any) is attached to the annotation. All suggestions (including the attached label) are returned in the `labelBOTLabels` attribute of the response, sorted by similarity.
+     * the project to which the video belongs to. If 'feature_vector' is given instead of 'label_id', the LabelBOT service is used to suggest a label based on the feature vector. The best matching suggestion (that is allowed by the annotation guideline, if any) is attached to the annotation. All suggestions (including the attached label) are returned in the `labelBOTLabels` attribute of the response, sorted by similarity. If no similar labels are found for the feature vector, the endpoint returns HTTP 204 No Content and does not create an annotation.
      *
      * @apiParam {Number} id The video ID.
      *
@@ -200,7 +200,7 @@ class VideoAnnotationController extends Controller
      * }
      *
      * @param StoreVideoAnnotation $request
-     * @return VideoAnnotation
+     * @return VideoAnnotation|\Illuminate\Http\Response
      */
     public function store(StoreVideoAnnotation $request, LabelBotService $labelBotService)
     {
@@ -226,6 +226,9 @@ class VideoAnnotationController extends Controller
             $label = Label::findOrFail($request->input('label_id'));
         } else {
             $labels = $labelBotService->getLabelsForAnnotation($annotation, $request->video->volume_id, $request);
+            if (empty($labels)) {
+                return response()->noContent();
+            }
             // Add labelBOTlabels attribute to the response.
             $annotation->append('labelBOTLabels');
             $annotation->labelBOTLabels = $labels;

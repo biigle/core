@@ -1307,6 +1307,22 @@ class VideoAnnotationControllerTest extends ApiTestCase
             ->assertJsonValidationErrors('shape');
     }
 
+    public function testStoreWithFeatureVectorWithEmptyDB()
+    {
+        $this->beEditor();
+
+        // Query an empty DB
+        $response = $this->json('POST', "api/v1/videos/{$this->video->id}/annotations", [
+            'shape' => Shape::POINT->value,
+            'feature_vector' => range(1, 384),
+            'points' => [[10, 11]],
+            'frames' => [0.0],
+        ]);
+        // We expect no content
+        $response->assertStatus(204);
+        $this->assertFalse($this->video->annotations()->exists());
+    }
+
     public function testUpdate()
     {
         $annotation = VideoAnnotationTest::create([

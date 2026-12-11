@@ -240,30 +240,50 @@ export default {
             return this.lastCreatedAnnotation !== null;
         },
         previousButtonTitle() {
+            if (this.labelbotHasPendingRequests) {
+                return 'Can\'t change image while LabelBOT is computing';
+            }
+
+            let title;
             switch (this.annotationMode) {
                 case 'volare':
-                    return 'Previous annotation';
+                    title = 'Previous annotation';
+                    break;
                 case 'lawnmower':
-                    return 'Previous image section';
+                    title = 'Previous image section';
+                    break;
                 case 'randomSampling':
                 case 'regularSampling':
-                    return 'Previous sample location';
+                    title = 'Previous sample location';
+                    break;
                 default:
-                    return 'Previous image';
+                    title = 'Previous image';
             }
+
+            return title + ' 𝗟𝗲𝗳𝘁 𝗮𝗿𝗿𝗼𝘄';
         },
         nextButtonTitle() {
+            if (this.labelbotHasPendingRequests) {
+                return 'Can\'t change image while LabelBOT is computing';
+            }
+
+            let title;
             switch (this.annotationMode) {
                 case 'volare':
-                    return 'Next annotation';
+                    title = 'Next annotation';
+                    break;
                 case 'lawnmower':
-                    return 'Next image section';
+                    title = 'Next image section';
+                    break;
                 case 'randomSampling':
                 case 'regularSampling':
-                    return 'Next sample location';
+                    title = 'Next sample location';
+                    break;
                 default:
-                    return 'Next image';
+                    title = 'Next image';
             }
+
+            return title + ' 𝗥𝗶𝗴𝗵𝘁 𝗮𝗿𝗿𝗼𝘄/𝗦𝗽𝗮𝗰𝗲';
         },
     },
     methods: {
@@ -610,6 +630,12 @@ export default {
                 e.feature.set('color', '5bc0de');
                 e.feature.setStyle(Styles.editing);
 
+                // We add temporarily the feature to the annotation
+                // so in case LabelBOT did not return any results, the unique id of 
+                // the feature could be used as LabelBOT's popup id and also we need the geometry of the feature
+                // to place the LabelBOT's empty overlay/popup correctly.
+                newAnnotation.feature = markRaw(e.feature);
+
                 // Move feature to the LabelBOT layer so it has opacity=1 while LabelBOT
                 // is computing.
                 this.labelbotSource.addFeature(e.feature);
@@ -709,7 +735,7 @@ export default {
             let source = this.annotationSource;
 
             let newFeature = this.createFeature(annotation);
-            let oldFeature = source.getFeatureById(annotation.id)
+            let oldFeature = source.getFeatureById(annotation.id);
 
             source.removeFeature(oldFeature);
             source.addFeature(newFeature);

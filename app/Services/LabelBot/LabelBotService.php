@@ -55,7 +55,7 @@ class LabelBotService
         }
 
         if (empty($topNLabels)) {
-            throw new NotFoundHttpException("LabelBOT could not find similar annotations.");
+            return [];
         }
         $labelModels = Label::whereIn('id', $topNLabels)->get()->keyBy('id');
 

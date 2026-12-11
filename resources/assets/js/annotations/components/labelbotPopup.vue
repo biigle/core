@@ -5,7 +5,7 @@
     :class="classObject"
     centered
     dragging-class="labelbot-popup--dragging"
-    :connector-color="attachedLabel?.color"
+    :connector-color="connectorColor"
     :feature="overlayFeature"
     :gap="overlayOffset"
     :line-source="lineSource"
@@ -20,7 +20,12 @@
         <i class="fas fa-grip-lines"></i>
     </div>
     <ul class="labelbot-labels">
-        <li
+        <li v-if="noLabels" class="labelbot-popup__message">
+            <p>
+                LabelBOT could not find similar annotations. Enter a label below, or close this popup to delete the annotation.
+            </p>
+        </li>
+        <li v-else
             v-for="(label, index) in labels"
             class="labelbot-label"
             :class="getLabelClass(index)"
@@ -89,6 +94,7 @@ export const TIMEOUTS = [
 
 export default {
     emits: [
+        'create-restored-labelbot-annotation',
         'update',
         'close',
         'delete',
@@ -102,7 +108,7 @@ export default {
     },
     props: {
         focusedPopupKey: {
-            type: Number,
+            type: [Number, String],
             required: true,
         },
         annotation: {
@@ -138,7 +144,9 @@ export default {
             maybeGetsAttention: false,
             typeaheadFocused: false,
             labelEventEmitted: false,
-            overlayFeature: markRaw(this.feature),
+            annotationWithoutLabel: this.annotation.labelbotNoResults === true,
+            // Annotations without LabelBOT results are not in the annotation source.
+            overlayFeature: markRaw(this.feature ?? this.annotation.feature),
         };
     },
     computed: {
@@ -177,10 +185,17 @@ export default {
             return this.allLabels.filter(this.canChoose);
         },
         labels() {
-            return this.annotation.labelBOTLabels;
+            return this.annotation.labelBOTLabels ?? [];
+        },
+        noLabels() {
+            return this.annotation.labelbotNoResults === true;
         },
         attachedLabel() {
-            return this.annotation.labels[0]?.label;
+            return this.annotation.labels?.[0]?.label;
+        },
+        connectorColor() {
+            // The "info" color.
+            return this.noLabels ? '5bc0de' : this.attachedLabel?.color;
         },
         // The attached label is not necessarily the top 1 label of LabelBOT because the
         // backend chooses the first label that is allowed by the annotation guideline.
@@ -200,7 +215,7 @@ export default {
             return this.isFocused ? 100 : null;
         },
         popupKey() {
-            return this.annotation.id;
+            return this.annotation.id ?? this.annotation.feature.ol_uid;
         },
         hasProgressBar() {
             return this.isFocused && this.shouldHaveProgressBar;
@@ -215,6 +230,17 @@ export default {
         },
     },
     methods: {
+        createAndClose(label) {
+            this.annotationWithoutLabel = false;
+            // We remove feature and labelbotNoResults because we don't need them anymore
+            // when sending a create request to the controller.
+            // Also this event bypass the save function in the mixin
+            // eslint-disable-next-line no-unused-vars
+            const {removeCallback, feature, labelbotNoResults, ...annotation} = this.annotation;
+            annotation.label_id = label.id;
+            this.$emit('create-restored-labelbot-annotation', { newAnnotation: annotation, removeCallback: removeCallback});
+            this.emitClose();
+        },
         canChoose(label) {
             if (!this.guideline) {
                 return true;
@@ -299,6 +325,11 @@ export default {
         handleEsc() {
             if (!this.isFocused) return;
 
+            if (this.noLabels) {
+                this.emitClose();
+                return;
+            }
+
             if (this.shouldHaveProgressBar) {
                 this.shouldHaveProgressBar = false;
             } else {
@@ -326,7 +357,10 @@ export default {
         deleteLabelAnnotation() {
             if (!this.isFocused) return;
 
-            this.$emit('delete', this.annotation);
+            if (!this.noLabels) {
+                this.$emit('delete', this.annotation);
+            }
+            // In case of no labels the annotation is deleted in beforeUnmount
             this.emitClose();
             Events.emit('labelbot.dismissed');
         },
@@ -345,7 +379,11 @@ export default {
             this.selectLabel(2);
         },
         selectTypeaheadLabel(label) {
-            this.updateAndClose(label);
+            if (this.noLabels) {
+                this.createAndClose(label);
+            } else {
+                this.updateAndClose(label);
+            }
             Events.emit('labelbot.chose_label_other');
         },
         selectLabel(index) {
@@ -388,6 +426,10 @@ export default {
         }
     },
     mounted() {
+        if (this.noLabels) {
+            this.enterTypeahead();
+        }
+
         this.$refs.popupTypeahead?.$refs.input?.addEventListener("keydown", this.handleTypeaheadKey);
     },
     beforeUnmount() {
@@ -409,6 +451,10 @@ export default {
             if (!this.labelEventEmitted) {
                 this.emitAttachedLabelEvent();
             }
+        }
+        // We can't use a plain else here because the annotation may get a label via the typeahead.
+        else if (this.annotationWithoutLabel) { 
+            this.annotation.removeCallback();
         }
     },
 };
