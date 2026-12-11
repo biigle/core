@@ -71,6 +71,8 @@ export default {
                     tree.name = tree.originalName + ' @ ' + tree.version.name;
                 }
 
+                tree.icon = tree.icon_name;
+
                 return tree;
             });
         },
