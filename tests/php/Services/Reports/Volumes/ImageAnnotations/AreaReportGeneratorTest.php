@@ -263,11 +263,13 @@ class AreaReportGeneratorTest extends TestCase
             'volume_id' => $volume->id,
         ]);
 
-        // It's a simple parallelogram so the area can be easily calculated manually.
+        // An ellipse with axis lengths 100 and 200, so the area can be easily calculated manually.
         $a = ImageAnnotationTest::create([
             'shape' => Shape::ELLIPSE,
             'image_id' => $image->id,
-            'points' => [0, 100, 100, 100, 50, 200, 50, 0],
+            // The points are the alternating end points of the two axes, i.e. the first
+            // and third belong to one axis and the second and fourth to the other.
+            'points' => [0, 100, 50, 200, 100, 100, 50, 0],
         ]);
 
         $al = ImageAnnotationLabelTest::create([

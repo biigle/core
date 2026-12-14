@@ -264,7 +264,7 @@ Animalia
                 <strong>Circle:</strong> The first line contains the x and y coordinates of the center of the circle. The x value of the second line is the radius of the circle.
             </li>
             <li>
-                <strong>Ellipse:</strong> Similar to the rectangle. The first two vertices are the end points of the major axis. The next two vertices are the end points of the minor axis.
+                <strong>Ellipse:</strong> The four vertices are the end points of the two axes in (counter-)clockwise order. The first and third vertices are the end points of one axis, the second and fourth vertices are the end points of the other axis.
             </li>
             <li>
                 <strong>Line string:</strong> Each line contains the x and y coordinates of one of the vertices describing the line string.
