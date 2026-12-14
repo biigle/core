@@ -291,9 +291,11 @@ class AreaReportGenerator extends AnnotationReportGenerator
                 // semi-minor axis, respectively.
                 // See: https://www.math.hmc.edu/funfacts/ffiles/10006.3.shtml
                 //
-                // The four points are the end points of the two axes in (counter-)
-                // clockwise order, i.e. A and C are the ends of one axis and B and D
-                // are the ends of the other axis:
+                // The four points A, B, C, D are the alternating end points of the two
+                // axes. A and C are always the ends of one axis and B and D the ends of
+                // the other. The example below is clockwise but B and D can also be
+                // swapped (counterclockwise), depending on how the ellipse was drawn.
+                // Either axis can be the major axis.
                 //    ___B___
                 //   /   |   \
                 //  /    b    \

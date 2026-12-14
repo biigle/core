@@ -267,7 +267,8 @@ class AreaReportGeneratorTest extends TestCase
         $a = ImageAnnotationTest::create([
             'shape' => Shape::ELLIPSE,
             'image_id' => $image->id,
-            // The points are the end points of the two axes in (counter-)clockwise order.
+            // The points are the alternating end points of the two axes, i.e. the first
+            // and third belong to one axis and the second and fourth to the other.
             'points' => [0, 100, 50, 200, 100, 100, 50, 0],
         ]);
 
