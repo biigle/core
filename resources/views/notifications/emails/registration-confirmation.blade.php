@@ -31,7 +31,7 @@ Some existing users are similar to the new user:
 @endif
 
 @component('mail::button', ['url' => route('accept-registration', $newUser->id), 'color' => 'green'])
-Accept as editor
+Approve registration
 @endcomponent
 
 @component('mail::subcopy')

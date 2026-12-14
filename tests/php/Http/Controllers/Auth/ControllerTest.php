@@ -3,9 +3,14 @@
 namespace Biigle\Tests\Http\Controllers\Auth;
 
 use Auth;
+use Biigle\Http\Controllers\Auth\VerificationController;
 use Biigle\Tests\UserTest;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Notification;
 use Session;
+use Symfony\Component\Mailer\Exception\TransportException;
 use TestCase;
+use URL;
 
 class ControllerTest extends TestCase
 {
@@ -124,5 +129,176 @@ class ControllerTest extends TestCase
         $this->assertAuthenticated();
         $response = $this->post('/logout');
         $this->assertGuest();
+    }
+
+    public function testEmailVerificationResendIsRateLimited()
+    {
+        Notification::fake();
+        $user = UserTest::create(['email_verified_at' => null]);
+        $this->actingAs($user);
+
+        $this->post(route('verification.resend'))
+            ->assertRedirect('/')
+            ->assertSessionHas('message', 'A fresh verification link has been sent to your email address.')
+            ->assertSessionHas('messageType', 'info');
+
+        $this->post(route('verification.resend'))
+            ->assertRedirect()
+            ->assertSessionHas('message', 'Verification emails are rate limited. Please wait before requesting another email.')
+            ->assertSessionHas('messageType', 'danger');
+    }
+
+    public function testEmailVerificationResendFailureIsReportedAndRateLimited()
+    {
+        Notification::shouldReceive('send')->once()->andThrow(new TransportException('Mail server unavailable'));
+        $user = UserTest::create(['email_verified_at' => null]);
+        $this->actingAs($user);
+
+        $this->post(route('verification.resend'))
+            ->assertRedirect('/')
+            ->assertSessionHas('message', 'The verification email could not be sent. Please try again later.')
+            ->assertSessionHas('messageType', 'danger');
+
+        $this->post(route('verification.resend'))
+            ->assertSessionHas('message', 'Verification emails are rate limited. Please wait before requesting another email.');
+        $this->assertFalse($user->fresh()->hasVerifiedEmail());
+    }
+
+    public function testEmailVerificationRequiresAuthentication()
+    {
+        $user = UserTest::create(['email_verified_at' => null]);
+        $url = URL::temporarySignedRoute('verification.verify', now()->addHour(), [
+            'id' => $user->id,
+            'hash' => sha1($user->email),
+        ]);
+
+        $this->get($url)
+            ->assertRedirect(route('login'));
+
+        $this->assertFalse($user->fresh()->hasVerifiedEmail());
+    }
+
+    public function testEmailVerificationIsDisabledInOfflineMode()
+    {
+        config(['biigle.offline_mode' => true]);
+        $user = UserTest::create(['email_verified_at' => null]);
+        $this->actingAs($user);
+        $url = URL::temporarySignedRoute('verification.verify', now()->addHour(), [
+            'id' => $user->id,
+            'hash' => sha1($user->email),
+        ]);
+
+        $this->get($url)->assertNotFound();
+        $this->assertFalse($user->fresh()->hasVerifiedEmail());
+    }
+
+    public function testEmailVerificationResendIsDisabledInOfflineMode()
+    {
+        config(['biigle.offline_mode' => true]);
+        Notification::fake();
+        $user = UserTest::create(['email_verified_at' => null]);
+        $this->actingAs($user);
+
+        $this->post(route('verification.resend'))->assertNotFound();
+        Notification::assertNothingSent();
+    }
+
+    public function testEmailVerificationRequiresMatchingAuthenticatedUser()
+    {
+        $user = UserTest::create(['email_verified_at' => null]);
+        $this->actingAs(UserTest::create());
+
+        $url = URL::temporarySignedRoute('verification.verify', now()->addHour(), [
+            'id' => $user->id,
+            'hash' => sha1($user->email),
+        ]);
+
+        $this->get($url)->assertForbidden();
+        $this->assertFalse($user->fresh()->hasVerifiedEmail());
+    }
+
+    public function testEmailVerificationAndRepeatedLink()
+    {
+        $user = UserTest::create(['email_verified_at' => null]);
+        $this->actingAs($user);
+
+        $url = URL::temporarySignedRoute('verification.verify', now()->addHour(), [
+            'id' => $user->id,
+            'hash' => sha1($user->email),
+        ]);
+
+        $this->get($url)
+            ->assertRedirect(route('home'))
+            ->assertSessionHas('message', 'Your email address has been verified.')
+            ->assertSessionHas('messageType', 'success');
+        $this->assertTrue($user->fresh()->hasVerifiedEmail());
+        $this->get('/')
+            ->assertSee('Your email address has been verified.');
+
+        $this->get($url)
+            ->assertRedirect(route('home'))
+            ->assertSessionHas('message', 'Your email address has already been verified.')
+            ->assertSessionHas('messageType', 'info');
+        $this->get('/')
+            ->assertSee('Your email address has already been verified.');
+        $this->assertTrue($user->fresh()->hasVerifiedEmail());
+    }
+
+    public function testEmailVerificationRejectsInvalidLinks()
+    {
+        $user = UserTest::create(['email_verified_at' => null]);
+        $this->actingAs($user);
+
+        $url = URL::temporarySignedRoute('verification.verify', now()->addHour(), [
+            'id' => $user->id,
+            'hash' => sha1($user->email),
+        ]);
+
+        $expiredUrl = URL::temporarySignedRoute('verification.verify', now()->subMinute(), [
+            'id' => $user->id,
+            'hash' => sha1($user->email),
+        ]);
+
+        $this->get($expiredUrl)
+            ->assertRedirect(route('home'))
+            ->assertSessionHas('message', 'The verification link is invalid or has expired. Please request a new verification email from your dashboard.')
+            ->assertSessionHas('messageType', 'danger');
+        $this->assertFalse($user->fresh()->hasVerifiedEmail());
+
+        $wrongHashUrl = URL::temporarySignedRoute('verification.verify', now()->addHour(), [
+            'id' => $user->id,
+            'hash' => sha1('different@example.com'),
+        ]);
+        $invalidUrl = str_replace('signature=', 'signature=invalid', $url);
+        $invalidIdUrl = str_replace("/{$user->id}/", '/'.($user->id + 1).'/', $url);
+        foreach ([$invalidUrl, $invalidIdUrl, $wrongHashUrl] as $invalidLink) {
+            $this->get($invalidLink)
+                ->assertRedirect(route('home'))
+                ->assertSessionHas('message')
+                ->assertSessionHas('messageType', 'danger');
+            $this->assertFalse($user->fresh()->hasVerifiedEmail());
+        }
+    }
+
+    public function testEmailVerificationRejectsLinkAfterEmailChangesDuringRequest()
+    {
+        $user = UserTest::create(['email' => 'old@example.com', 'email_verified_at' => null]);
+        $staleUser = clone $user;
+        $url = URL::temporarySignedRoute('verification.verify', now()->addHour(), [
+            'id' => $user->id,
+            'hash' => sha1($user->email),
+        ]);
+
+        $user->email = 'new@example.com';
+        $user->save();
+
+        $request = Request::create($url);
+        $route = app('router')->getRoutes()->match($request);
+        $request->setRouteResolver(fn () => $route);
+        $request->setUserResolver(fn () => $staleUser);
+
+        app(VerificationController::class)->verify($request);
+
+        $this->assertNull($user->fresh()->email_verified_at);
     }
 }
