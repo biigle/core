@@ -113,10 +113,6 @@ export default {
             map.addLayer(this.pendingAnnotationLayer);
         },
         draw(name) {
-            if (name === 'WholeFrame' && this.labelbotIsActive) {
-                return;
-            }
-
             if (this['isDrawing' + name]) {
                 this.resetInteractionMode();
             // The buttons of disallowed shapes are disabled but the keyboard shortcuts
@@ -438,12 +434,6 @@ export default {
         },
         draftAnnotationUsesLabelColor() {
             this.updateDraftAnnotationColor(this.selectedLabel);
-        },
-        labelbotIsActive(active) {
-            // Stop drawing if LabelBOT is enabled while the whole frame tool is active.
-            if (active && this.isDrawingWholeFrame) {
-                this.resetInteractionMode();
-            }
         },
     },
     created() {
