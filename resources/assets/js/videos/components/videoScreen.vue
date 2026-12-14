@@ -291,11 +291,13 @@
                 </control-button>
                 <control-button
                     icon="icon-wholeframe"
-                    :title="(singleAnnotation ? 'Create a whole frame annotation' : 'Start a whole frame annotation') + ' 𝗛'"
+                    :title="labelbotIsActive
+                        ? 'Whole frame annotations are not available while LabelBOT is enabled'
+                        : (singleAnnotation ? 'Create a whole frame annotation' : 'Start a whole frame annotation') + ' 𝗛'"
                     :hover="false"
                     :open="isDrawingWholeFrame"
                     :active="isDrawingWholeFrame"
-                    :disabled="hasError || this.labelbotIsActive || null"
+                    :disabled="hasError || labelbotIsActive || null"
                     @click="drawWholeFrame"
                     v-slot="{onActive}"
                     >
@@ -309,7 +311,7 @@
                             v-else
                             icon="fa-check"
                             title="Finish the whole frame annotation 𝗘𝗻𝘁𝗲𝗿"
-                            :disabled="cantFinishDrawAnnotation || null"
+                            :disabled="cantFinishDrawAnnotation || labelbotIsActive || null"
                             @click="finishDrawAnnotation"
                             @active="onActive"
                             ></control-button>

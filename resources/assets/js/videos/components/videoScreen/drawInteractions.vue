@@ -418,7 +418,13 @@ export default {
         },
         draftAnnotationUsesLabelColor() {
             this.updateDraftAnnotationColor(this.selectedLabel);
-        }
+        },
+        labelbotIsActive(active) {
+            // Stop drawing if LabelBOT is enabled while the whole frame tool is active.
+            if (active && this.isDrawingWholeFrame) {
+                this.resetInteractionMode();
+            }
+        },
     },
     created() {
         if (this.canAdd) {
