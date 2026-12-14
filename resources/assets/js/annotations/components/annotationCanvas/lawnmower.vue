@@ -131,11 +131,10 @@ export default {
             };
 
             let nearest = Infinity;
-            let current = 0;
             let nearestStep = [0, 0];
             for (let y = 0; y < this.imageSectionSteps[1]; y++) {
                 for (let x = 0; x < this.imageSectionSteps[0]; x++) {
-                    current = distance(this.imageSectionCenter, this.getImageSectionCenter([x, y]));
+                    const current = distance(this.imageSectionCenter, this.getImageSectionCenter([x, y]));
                     if (current < nearest) {
                         nearestStep[0] = x;
                         nearestStep[1] = y;

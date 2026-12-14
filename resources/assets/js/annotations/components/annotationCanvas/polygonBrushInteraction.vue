@@ -36,7 +36,9 @@ export default {
         togglePolygonBrush() {
             if (this.isUsingPolygonBrush) {
                 this.resetInteractionMode();
-            } else if (this.canAdd) {
+            // The button is disabled for disallowed shapes but the keyboard shortcut
+            // still calls this method.
+            } else if (this.canAdd && this.isShapeAllowed('Polygon')) {
                 if ((!this.hasSelectedLabel && !this.labelbotIsActive)) {
                     this.requireSelectedLabel();
                 } else {
@@ -177,7 +179,7 @@ export default {
         shiftClickSelectInteraction.setActive(false);
         this.map.addInteraction(shiftClickSelectInteraction);
 
-        addRightClickDragPanToMap(this.map, () => !this.isNotAPolygonTool)
+        addRightClickDragPanToMap(this.map, () => !this.isNotAPolygonTool);
     },
 };
 </script>

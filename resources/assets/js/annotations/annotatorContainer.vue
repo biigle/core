@@ -1,6 +1,7 @@
 <script>
 import AnnotationCanvas from './components/annotationCanvas.vue';
 import AnnotationCanvasMixins from './stores/annotationCanvasMixins.js';
+import AnnotationGuideline from '@/core/models/AnnotationGuideline.js';
 import AnnotationModesTab from './components/annotationModesTab.vue';
 import AnnotationsStore from './stores/annotations.js';
 import AnnotationsTab from './components/siaAnnotationsTab.vue';
@@ -18,10 +19,11 @@ import SettingsTab from './components/settingsTab.vue';
 import Sidebar from '@/core/components/sidebar.vue';
 import SidebarTab from '@/core/components/sidebarTab.vue';
 import VolumeImageAreaApi from './api/volumes.js';
-import {computed, defineAsyncComponent} from 'vue'
+import {computed, defineAsyncComponent} from 'vue';
 import {CrossOriginTiffError} from './stores/images.js';
 import {debounce} from '@/core/utils.js';
 import {handleErrorResponse} from '@/core/messages/store.js';
+import {LABEL_TOOLTIP_MODES} from './utils.js';
 import {urlParams as UrlParams} from '@/core/utils.js';
 
 const asyncAnnotationCanvas = defineAsyncComponent({
@@ -80,7 +82,7 @@ export default {
             annotationModeCarry: null,
             showMousePosition: false,
             showZoomLevel: false,
-            showLabelTooltip: false,
+            showLabelTooltip: LABEL_TOOLTIP_MODES.OFF,
             showMeasureTooltip: false,
             showMinimap: true,
             showScaleLine: false,
@@ -96,6 +98,9 @@ export default {
             imageFilenames: {},
             labelTrees: [],
             projectIds: [],
+            annotationGuidelines: [],
+            mustUseAnnotationGuideline: false,
+            annotationGuideline: null,
         };
     },
     provide() {
@@ -104,6 +109,14 @@ export default {
         };
     },
     computed: {
+        // Informational guidelines only affect what is shown and are not sent.
+        annotationGuidelineId() {
+            if (this.annotationGuideline?.isEnforced) {
+                return this.annotationGuideline.id;
+            }
+
+            return null;
+        },
         canAdd() {
             return this.isEditor && (this.image !== null);
         },
@@ -202,7 +215,7 @@ export default {
             return (index + this.imagesIds.length - 1) % this.imagesIds.length;
         },
         handleNext() {
-            if (this.loading) {
+            if (this.loading || this.labelbotHasPendingRequests) {
                 return;
             }
 
@@ -242,7 +255,7 @@ export default {
             this.imageIndex = this.getNextIndex(this.imageIndex);
         },
         handlePrevious() {
-            if (this.loading) {
+            if (this.loading || this.labelbotHasPendingRequests) {
                 return;
             }
 
@@ -430,6 +443,9 @@ export default {
         handleSelectedLabel(label) {
             this.selectedLabel = label;
         },
+        handleSelectedAnnotationGuideline(guideline) {
+            this.annotationGuideline = guideline;
+        },
         handleNewAnnotation(annotation, removeCallback) {
             if (!this.isEditor) {
                 return;
@@ -438,29 +454,51 @@ export default {
             // TODO: confidence control
             annotation.confidence = 1;
 
-            let promise;
+            if (this.annotationGuidelineId) {
+                annotation.guideline_id = this.annotationGuidelineId;
+            }
 
-            if (this.labelbotIsActive) {
-                let imageId = this.imageId;
+            let promise;
+            let labelBotReturnedNoResults = false;
+            // We check for label_id in case LabelBOT returns no results
+            // and the user inputs a label in the typeahead, so we skip this step
+            // and save the annotation with its label.
+            if (!annotation.label_id && this.labelbotIsActive) {
+                annotation.removeCallback = removeCallback;
                 promise = this.saveLabelbotAnnotation(
                     annotation,
-                    (annotation) => AnnotationsStore.create(imageId, annotation)
-                );
-
-                promise.then((annotation) => {
-                    if (imageId === this.imageId) {
-                        this.showLabelbotPopup(annotation);
-                    }
+                    (annotation) => AnnotationsStore.create(this.imageId, annotation)
+                ).then((annotation) => {
+                    labelBotReturnedNoResults = annotation.labelbotNoResults === true;
+                    this.showLabelbotPopup(annotation);
+                    return annotation;
                 });
             } else {
-                annotation.label_id = this.selectedLabel.id;
+                // LabelBOT may have been turned off while the LabelBOT image was
+                // computed, so these may still be present and must not be sent.
+                delete annotation.feature;
+                delete annotation.labelbotImage;
+                if (!annotation.label_id) {
+                    annotation.label_id = this.selectedLabel.id;
+                }
                 promise = AnnotationsStore.create(this.imageId, annotation);
             }
 
-            promise.then(this.setLastCreatedAnnotation)
+            promise
+                .then((annotation) => {
+                    if (!labelBotReturnedNoResults) {
+                        this.setLastCreatedAnnotation(annotation);
+                    }
+                })
                 .catch(handleErrorResponse)
                 // Remove the temporary annotation if saving succeeded or failed.
-                .finally(removeCallback);
+                // But we ignore removing if LabelBOT returns no results because we need the temporary
+                // feature element to create the empty LabelBOT's popup
+                .finally(() => {
+                    if (!labelBotReturnedNoResults) {
+                        removeCallback();
+                    }
+                });
         },
         handleAttachLabel(annotation, label) {
             label = label || this.selectedLabel;
@@ -470,6 +508,10 @@ export default {
                     // TODO: confidence control
                     confidence: 1,
                 };
+
+                if (this.annotationGuidelineId) {
+                    annotationLabel.guideline_id = this.annotationGuidelineId;
+                }
 
                 if (this.isVolareAnnotationMode) {
                     this.$refs.canvas.blinkAnnotation(annotation);
@@ -510,7 +552,19 @@ export default {
             this.$refs.canvas.refreshSingleAnnotation(annotation);
         },
         handleAttachAllSelected() {
-            this.selectedAnnotations.forEach(this.handleAttachLabel);
+            if (!this.isEditor) {
+                return;
+            }
+
+            if (!this.selectedLabel) {
+                this.handleRequiresSelectedLabel();
+
+                return;
+            }
+
+            // Don't pass the handler directly to forEach. Otherwise the array index
+            // would be passed as label argument.
+            this.selectedAnnotations.forEach((a) => this.handleAttachLabel(a));
         },
         emitImageChanged() {
             Events.emit('images.change', {id: this.imageId, image: this.image});
@@ -641,7 +695,7 @@ export default {
                     Messages.danger('Invalid shape. Circle needs non-zero radius');
                     return;
                 case 'LineString':
-                    shape = 'Line'
+                    shape = 'Line';
                     count = 2;
                     break;
                 case 'Polygon':
@@ -748,6 +802,10 @@ export default {
         this.imageFilenames = biigle.$require('annotations.imagesFilenames');
         this.labelTrees = biigle.$require('annotations.labelTrees');
         this.projectIds = biigle.$require('annotations.projectIds');
+        const shapes = biigle.$require('annotations.shapes');
+        this.annotationGuidelines = biigle.$require('annotations.annotationGuidelines')
+            .map(g => new AnnotationGuideline(g, shapes));
+        this.mustUseAnnotationGuideline = biigle.$require('annotations.mustUseAnnotationGuideline');
 
         if (this.imagesIds.length === 0) {
             Messages.info('Your current volume filtering contains no images.');
