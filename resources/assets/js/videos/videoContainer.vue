@@ -1,5 +1,6 @@
 <script>
 import Annotation from './models/Annotation.js';
+import AnnotationGuideline from '@/core/models/AnnotationGuideline.js';
 import AnnotationsTab from './components/viaAnnotationsTab.vue';
 import Echo from '@/core/echo.js';
 import Events from '@/core/events.js';
@@ -22,6 +23,7 @@ import {handleErrorResponse} from '@/core/messages/store.js';
 import {computed, markRaw} from 'vue';
 import {urlParams as UrlParams} from '@/core/utils.js';
 import {AUTO_PAUSE_INDEFINITE} from './components/settingsTab.vue';
+import {LABEL_TOOLTIP_MODES} from '@/annotations/utils.js';
 
 class VideoError extends Error {}
 class VideoNotProcessedError extends VideoError {}
@@ -33,7 +35,7 @@ class VideoTooLargeError extends VideoError {}
 
 // Used to round and parse the video current time from the URL, as it is stored as an int
 // there (without decimal dot).
-const URL_CURRENT_TIME_DIVISOR = 1e4
+const URL_CURRENT_TIME_DIVISOR = 1e4;
 
 export default {
     mixins: [LoaderMixin, Labelbot],
@@ -64,13 +66,14 @@ export default {
             selectedLabel: null,
             pendingAnnotation: null,
             annotations: [],
-            seeking: false,
+            videoSeeking: false,
+            mediabunnyDecoding: false,
             settings: {
                 annotationOpacity: 1,
                 showMinimap: true,
                 autoplayDraw: 0,
                 autoPause: 0,
-                showLabelTooltip: false,
+                showLabelTooltip: LABEL_TOOLTIP_MODES.OFF,
                 showMousePosition: false,
                 playbackRate: 1.0,
                 jumpStep: 5.0,
@@ -120,6 +123,9 @@ export default {
             autoPauseTimeout: 0,
             autoPauseTimeoutId: undefined,
             projectIds: [],
+            annotationGuidelines: [],
+            mustUseAnnotationGuideline: false,
+            annotationGuideline: null,
         };
     },
     provide() {
@@ -128,6 +134,20 @@ export default {
         };
     },
     computed: {
+        // Informational guidelines only affect what is shown and are not sent.
+        annotationGuidelineId() {
+            if (this.annotationGuideline?.isEnforced) {
+                return this.annotationGuideline.id;
+            }
+
+            return null;
+        },
+        // The native "seeked" event fires before mediabunny has drawn the frame that
+        // belongs to currentTime. Until then, the displayed frame may not be the one
+        // that annotations would be created at.
+        seeking() {
+            return this.videoSeeking || this.mediabunnyDecoding;
+        },
         selectedAnnotations() {
             return this.filteredAnnotations.filter((a) => a.isSelected);
         },
@@ -229,8 +249,11 @@ export default {
 
             return annotation;
         },
+        setMediabunnyDecoding(active) {
+            this.mediabunnyDecoding = active;
+        },
         seek(time, force) {
-            if (this.seeking || this.labelbotIsComputing) {
+            if (this.seeking || this.labelbotHasPendingRequests) {
                 return Promise.resolve();
             }
 
@@ -238,17 +261,21 @@ export default {
                 return Promise.resolve();
             }
 
+            this.closeAllLabelbotPopups();
+
             let promise = new Promise((resolve, reject) => {
                 this.video.addEventListener('seeked', resolve);
                 this.video.addEventListener('error', reject);
             });
-            this.seeking = true;
+            this.videoSeeking = true;
             this.video.currentTime = time;
 
             return promise;
         },
         startSeeking() {
-            this.seeking = true;
+            this.videoSeeking = true;
+            // We close LabelBOT's popups if the jump by frame option is enabled too
+            this.closeAllLabelbotPopups();
         },
         selectAnnotation(annotation, time, shift) {
             if (this.attachingLabel) {
@@ -329,6 +356,9 @@ export default {
             }
         },
         async createAnnotation(pendingAnnotation, track = false) {
+            const pendingAnnotationFeature = pendingAnnotation.feature;
+            delete pendingAnnotation.feature;
+
             this.updatePendingAnnotation(pendingAnnotation);
             // Save this because it is still  required when there may already be another
             // this.pendingAnnotation.
@@ -353,14 +383,29 @@ export default {
                 newAnnotation.track = true;
             }
 
+            if (this.annotationGuidelineId) {
+                newAnnotation.guideline_id = this.annotationGuidelineId;
+            }
+
             if (!this.labelbotIsActive) {
                 newAnnotation.label_id = this.selectedLabel.id;
 
-                return this.saveAnnotation(newAnnotation, pendingAnnotation, track);
+                return this.saveAnnotation(newAnnotation, pendingAnnotation, track)
+                    .catch(handleErrorResponse);
             }
+
+            // Don't let a running auto-pause timer resume playback while LabelBOT is
+            // computing, because the LabelBOT popup is anchored to the current frame.
+            this.cancelAutoPlay();
 
             try {
                 newAnnotation.labelbotImage = await pendingAnnotation.screenshotPromise;
+                // We need to add the feature and the pending annotation to the new annotation
+                // in case LabelBOT returns no results
+                newAnnotation.feature = pendingAnnotationFeature;
+                newAnnotation.pendingAnnotation = pendingAnnotation;
+                // We wrap it inside an arrow function to prevent immediate execution
+                newAnnotation.removeCallback = () => this.removeAnnotation(pendingAnnotation);
             } catch (e) {
                 Messages.danger(e.message);
                 this.removeAnnotation(pendingAnnotation);
@@ -368,42 +413,69 @@ export default {
                 return;
             }
 
-            const promise = this.saveLabelbotAnnotation(
+            return this.saveLabelbotAnnotation(
                 newAnnotation,
                 (annotation) => this.saveAnnotation(annotation, pendingAnnotation, track)
-            );
-
-            const videoId = this.videoId;
-            promise.then((annotation) => {
-                if (videoId === this.videoId) {
+            )
+                .then((annotation) => {
                     this.showLabelbotPopup(annotation);
-                }
-            });
-
-            return promise;
-
+                    return annotation;
+                })
+                .catch(handleErrorResponse);
         },
         saveAnnotation(newAnnotation, pendingAnnotation, track = false) {
+            let labelBotReturnedNoResults = false;
             return VideoAnnotationApi.save({id: this.videoId}, newAnnotation)
                 .then((res) => {
+                    // If LabelBOT is active and returns no result we receive 204 and return null
+                    if (res.status === 204) {
+                        labelBotReturnedNoResults = true;
+                        return null;
+                    }
+
                     if (track) {
                         this.disableJobTracking = res.body.trackingJobLimitReached;
                     }
                     return this.addCreatedAnnotation(res);
                 }, (res) => {
-                    handleErrorResponse(res);
                     this.disableJobTracking = res.status === 429;
+                    throw res;
                 })
                 .finally(() => {
-                    this.removeAnnotation(pendingAnnotation);
+                    if (!labelBotReturnedNoResults) {
+                        this.removeAnnotation(pendingAnnotation);
+                    }
                 });
+        },
+        createRestoredLabelbotAnnotation(annotation) {
+            let newAnnotation = {
+                label_id: annotation.label_id,
+                points: annotation.points,
+                frames: annotation.frames,
+                shape: annotation.shape,
+                track: annotation.track,
+            };
+
+            if (this.annotationGuidelineId) {
+                newAnnotation.guideline_id = this.annotationGuidelineId;
+            }
+
+            this.saveAnnotation(newAnnotation, annotation.pendingAnnotation, annotation.track)
+                .then((savedAnnotation) => {
+                    if (annotation.track) {
+                        this.setAnnotationTrackingState(savedAnnotation);
+                    }
+                })
+                .catch(handleErrorResponse);
         },
         trackAnnotation(pendingAnnotation) {
             this.createAnnotation(pendingAnnotation, true)
                 .then(this.setAnnotationTrackingState);
         },
         setAnnotationTrackingState(annotation) {
-            if (annotation) {
+            // If LabelBOT returns no result, then the annotation has no id
+            // Tracking state will be set later, if a label was assigned to the pending annotation
+            if (annotation && annotation.id) {
                 annotation.startTracking();
             }
         },
@@ -426,6 +498,9 @@ export default {
         },
         handleDeselectedLabel() {
             this.handleSelectedLabel(null);
+        },
+        handleSelectedAnnotationGuideline(guideline) {
+            this.annotationGuideline = guideline;
         },
         // This is used when the video popout is open and no videoScreen with the delete
         // event handler exists in this window.
@@ -454,7 +529,7 @@ export default {
             }
         },
         handleVideoSeeked() {
-            this.seeking = false;
+            this.videoSeeking = false;
         },
         modifyAnnotations(event) {
             event.forEach(this.modifyAnnotation);
@@ -493,7 +568,7 @@ export default {
             annotation.split(time).then(this.addCreatedAnnotation, handleErrorResponse);
         },
         linkAnnotations(annotations) {
-            annotations[0].link(annotations[1])
+            annotations[0].link(annotations[1], this.annotationGuidelineId)
                 .then(() => this.removeAnnotation(annotations[1]))
                 .catch(handleErrorResponse);
         },
@@ -556,7 +631,7 @@ export default {
         },
         attachAnnotationLabel(annotation) {
             annotation
-                .attachAnnotationLabel(this.selectedLabel)
+                .attachAnnotationLabel(this.selectedLabel, this.annotationGuidelineId)
                 .catch(handleErrorResponse);
         },
         swapAnnotationLabel(annotation, options) {
@@ -569,7 +644,7 @@ export default {
 
             // Can't use this.attachAnnotationLabel() because detachAnnotationLabel()
             // should not be called on error.
-            annotation.attachAnnotationLabel(newLabel)
+            annotation.attachAnnotationLabel(newLabel, this.annotationGuidelineId)
                 .then(() => {
                     if (lastLabel) {
                         this.detachAnnotationLabel(annotation, lastLabel);
@@ -664,7 +739,7 @@ export default {
                 }, { once: true });
             });
 
-            videoPromise.finally(() => { this.attemptWithCors = false });
+            videoPromise.finally(() => { this.attemptWithCors = false; });
 
             // Try requesting video by using CORS
             this.video.setAttribute('crossOrigin', '');
@@ -711,7 +786,7 @@ export default {
                 .finally(() => {
                     this.finishLoading();
                     // Avoid spinning wheel continuing to be displayed after moving fast through videos
-                    this.seeking = false;
+                    this.videoSeeking = false;
                 });
 
             return promise;
@@ -722,14 +797,17 @@ export default {
             ctx.drawImage(this.video, 0, 0);
             try {
                 ctx.getImageData(0, 0, 1, 1);
-            } catch (e) {
+            } catch {
                 this.hasCrossOriginError = true;
             }
         },
         showPreviousVideo() {
-            if (!this.hasSiblingVideos || this.labelbotIsComputing) {
+            if (!this.hasSiblingVideos || this.labelbotHasPendingRequests) {
                 return;
             }
+
+            this.closeAllLabelbotPopups();
+
             this.reset();
             let length = this.videoIds.length;
             let index = (this.videoIds.indexOf(this.videoId) + length - 1) % length;
@@ -737,9 +815,12 @@ export default {
             this.loadVideo(this.videoIds[index]).then(this.updateVideoUrlParams);
         },
         showNextVideo() {
-            if (!this.hasSiblingVideos || this.labelbotIsComputing) {
+            if (!this.hasSiblingVideos || this.labelbotHasPendingRequests) {
                 return;
             }
+
+            this.closeAllLabelbotPopups();
+
             this.reset();
             let length = this.videoIds.length;
             let index = (this.videoIds.indexOf(this.videoId) + length + 1) % length;
@@ -748,7 +829,7 @@ export default {
         },
         reset() {
             this.annotations = [];
-            this.seeking = false;
+            this.videoSeeking = false;
             this.initialCurrentTime = 0;
             this.initialFocussedAnnotation = 0;
             this.$refs.videoTimeline.reset();
@@ -813,7 +894,7 @@ export default {
                     Messages.danger('Invalid shape. Circle needs non-zero radius');
                     return;
                 case 'LineString':
-                    shape = 'Line'
+                    shape = 'Line';
                     count = 2;
                     break;
                 case 'Polygon':
@@ -872,7 +953,7 @@ export default {
             Events.emit('videos.map.init', map);
         },
         togglePlaying() {
-            if (this.labelbotIsComputing) {
+            if (this.labelbotHasPendingRequests) {
                 return;
             }
 
@@ -954,6 +1035,9 @@ export default {
         this.user = biigle.$require('videos.user');
         this.videoFilenames = biigle.$require('videos.videoFilenames');
         this.projectIds = biigle.$require('videos.projectIds');
+        this.annotationGuidelines = biigle.$require('videos.annotationGuidelines')
+            .map(g => new AnnotationGuideline(g, shapes));
+        this.mustUseAnnotationGuideline = biigle.$require('videos.mustUseAnnotationGuideline');
 
         this.restoreUrlParams();
         this.video.muted = this.settings.muteVideo;
@@ -1006,11 +1090,6 @@ export default {
         // Wait for the sub-components to register their event listeners before
         // loading the video.
         this.loadVideo(this.videoId);
-
-        // See: https://github.com/biigle/core/issues/391
-        if (navigator.userAgent.toLowerCase().includes('firefox')) {
-            Messages.danger('Current versions of the Firefox browser may not show the correct video frame for a given time. Annotations may be placed incorrectly. Please consider using Chrome until the issue is fixed in Firefox. Learn more on https://github.com/biigle/core/issues/391.');
-        }
     },
 };
 </script>

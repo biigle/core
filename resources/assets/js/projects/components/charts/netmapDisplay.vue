@@ -38,7 +38,7 @@ export default {
                 color: null
             },
             selectedNodeId: null,
-        }
+        };
     },
     methods: {
         toggleForceLayout() {
@@ -69,7 +69,7 @@ export default {
                     symbolSize: 15,
                     category: entry.name
                 };
-                let catObj = {};
+                let catObj;
                 // if a specific node is selected, paint white
                 if (this.selectedNodeId === entry.id.toString()) {
                     catObj = {
@@ -137,7 +137,7 @@ export default {
                 nodes: nodes,
                 categories: cat,
                 links: this.createLinks(),
-            }
+            };
         },
         option() {
             return {

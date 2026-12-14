@@ -63,7 +63,9 @@ export default {
             }
         },
         convertMeasurement() {
-            if (this.isMeasuring && !this.cantConvertMeasureFeature) {
+            // The button is disabled for disallowed shapes but the keyboard shortcut
+            // still calls this method.
+            if (this.isMeasuring && !this.cantConvertMeasureFeature && this.isShapeAllowed('LineString')) {
                 if (!this.hasSelectedLabel && !this.labelbotIsActive) {
                     this.requireSelectedLabel(false);
                 } else {
@@ -118,7 +120,7 @@ export default {
         measureInteraction.on('drawstart', this.handleMeasureDrawStart);
         measureInteraction.on('drawend', this.handleMeasureDrawEnd);
         Keyboard.on('Shift+f', this.toggleMeasuring, 0, this.listenerSet);
-        Keyboard.on('Enter', this.convertMeasurement, 0, this.listenerSet)
+        Keyboard.on('Enter', this.convertMeasurement, 0, this.listenerSet);
 
         // Do not make this reactive.
         // See: https://github.com/biigle/annotations/issues/108
