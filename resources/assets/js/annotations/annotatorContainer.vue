@@ -136,7 +136,7 @@ export default {
             let annotations = this.annotations.filter((a) => !a.markedForDeletion);
 
             if (this.annotationFilter) {
-                return this.annotationFilter.filter(annotations);
+                return this.filterAnnotationsKeepingLabelbot(this.annotationFilter, annotations);
             }
 
             return annotations;

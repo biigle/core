@@ -153,7 +153,7 @@ export default {
         },
         filteredAnnotations() {
             if (this.hasActiveAnnotationFilter) {
-                return this.activeAnnotationFilter.filter(this.annotations);
+                return this.filterAnnotationsKeepingLabelbot(this.activeAnnotationFilter, this.annotations);
             }
 
             return this.annotations;
@@ -227,9 +227,12 @@ export default {
         hasVideoPopout() {
             return this.videoPopout !== null;
         },
-        // This is required for reliable updates in the video popout.
+        // This is required for reliable updates in the video popout. Use the filtered
+        // annotations because these are rendered. Otherwise, the video screen is not
+        // updated if an annotation is shown or hidden by the filter (e.g. while a LabelBOT
+        // popup is open).
         annotationRevision() {
-            return this.annotations.reduce(function (carry, annotation) {
+            return this.filteredAnnotations.reduce(function (carry, annotation) {
                 return carry + annotation.revision;
             }, 0);
         },
