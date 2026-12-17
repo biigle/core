@@ -96,6 +96,9 @@ export default {
             initialMapResolution: 0,
             initialFocussedAnnotation: 0,
             activeAnnotationFilter: null,
+            // Part of annotationRevision. The revision sum of the filtered annotations
+            // alone may not change if a different filter is applied.
+            filterRevision: 0,
             resizingTimeline: false,
             timelineOffsetReference: 0,
             timelineHeightReference: 0,
@@ -234,7 +237,7 @@ export default {
         annotationRevision() {
             return this.filteredAnnotations.reduce(function (carry, annotation) {
                 return carry + annotation.revision;
-            }, 0);
+            }, this.filterRevision);
         },
     },
     methods: {
@@ -663,12 +666,14 @@ export default {
         },
         setActiveAnnotationFilter(filter) {
             this.activeAnnotationFilter = filter;
+            this.filterRevision += 1;
         },
         resetAnnotationFilter() {
             if (this.activeAnnotationFilter) {
                 this.activeAnnotationFilter.reset();
             }
             this.activeAnnotationFilter = null;
+            this.filterRevision += 1;
         },
         handleRequiresSelectedLabel() {
             Messages.info('Please select a label first.');
