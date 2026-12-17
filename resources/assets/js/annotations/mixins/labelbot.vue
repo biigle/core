@@ -164,6 +164,25 @@ export default {
             this.focusedPopupKey = -1;
             Keyboard.setActiveSet('default');
         },
+        // Apply the annotation filter but keep annotations with an open LabelBOT popup.
+        // The popup is anchored to the feature of the annotation, which only exists if
+        // the annotation is not filtered. This happens if the label that LabelBOT
+        // attached to a new annotation doesn't match the filter.
+        filterAnnotationsKeepingLabelbot(filter, annotations) {
+            const filtered = filter.filter(annotations);
+            const labelbotIds = this.labelbotOverlays
+                .map(a => a.id ?? a.pendingAnnotation?.id)
+                .filter(id => id !== undefined && id !== null);
+
+            if (labelbotIds.length === 0) {
+                return filtered;
+            }
+
+            const filteredSet = new Set(filtered);
+
+            // Preserve the original order of the annotations.
+            return annotations.filter(a => filteredSet.has(a) || labelbotIds.includes(a.id));
+        },
         changeLabelbotFocusedPopup(annotation) {
             this.focusedPopupKey = annotation.id ?? annotation.feature.ol_uid;
         },

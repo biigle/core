@@ -93,6 +93,12 @@ export default {
             type: Number,
             default: 0,
         },
+        // The revision sum of the annotations alone may not change if a different
+        // filter is applied.
+        filterRevision: {
+            type: Number,
+            default: 0,
+        },
         pendingAnnotation: {
             type: Object,
             default() {
@@ -179,7 +185,7 @@ export default {
             };
         },
         annotationRevision() {
-            let revision = this.annotations.reduce((acc, ann) => acc + ann.revision, 0);
+            let revision = this.annotations.reduce((acc, ann) => acc + ann.revision, this.filterRevision);
             if (this.pendingAnnotation) {
                 revision += this.pendingAnnotation.revision;
             }

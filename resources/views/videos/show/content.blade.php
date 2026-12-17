@@ -101,6 +101,7 @@
 <video-timeline
       ref="videoTimeline"
       :annotations="filteredAnnotations"
+      :filter-revision="filterRevision"
       :video="video"
       :seeking="seeking"
       :height-offset="timelineHeightOffset"
