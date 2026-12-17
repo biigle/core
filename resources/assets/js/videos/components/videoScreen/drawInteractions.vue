@@ -434,7 +434,7 @@ export default {
         },
         draftAnnotationUsesLabelColor() {
             this.updateDraftAnnotationColor(this.selectedLabel);
-        }
+        },
     },
     created() {
         if (this.canAdd) {

@@ -869,13 +869,26 @@ export default {
         getDraftColor() {
             return this.draftAnnotationUsesLabelColor ? this.selectedLabel?.color : null;
         },
-        // Determine if the selected annotation guideline allows the shape for the selected
-        // label. This can also be used by plugin tools.
+        // Determine if the shape can currently be drawn, i.e. if LabelBOT doesn't block it
+        // and the selected annotation guideline allows it for the selected label. This
+        // can also be used by plugin tools.
         isShapeAllowed(shape) {
+            if (this.isBlockedByLabelbot(shape)) {
+                return false;
+            }
+
             return !this.annotationGuideline
                 || this.annotationGuideline.allowsShape(shape, this.selectedLabel?.id);
         },
+        // Whole frame annotations are not available with LabelBOT.
+        isBlockedByLabelbot(shape) {
+            return shape === 'WholeFrame' && this.labelbotIsActive;
+        },
         getShapeToolTitle(shape, title) {
+            if (this.isBlockedByLabelbot(shape)) {
+                return 'Whole frame annotations are not available while LabelBOT is enabled';
+            }
+
             return this.isShapeAllowed(shape) ? title : 'This shape is not allowed by the annotation guideline';
         },
         maybeResetDisallowedTool() {
