@@ -30,6 +30,7 @@ export default {
             labelbotMaxRequests: 1,
             labelbotMessageID: 0,
             labelbotWorker: null,
+            labelbotWorkerReady: false,
             labelBotWorkerListeners: [],
             labelbotTimeout: TIMEOUTS.length - 1, // off
         };
@@ -103,7 +104,14 @@ export default {
                     if (e.data?.error) {
                         throw e.data.error;
                     }
-                    this.updateLabelbotState(LABELBOT_STATES.READY);
+
+                    this.labelbotWorkerReady = true;
+
+                    // Don't turn LabelBOT on again if it was turned off (e.g. by
+                    // selecting a label) while the worker was initializing.
+                    if (this.labelbotState === LABELBOT_STATES.INITIALIZING) {
+                        this.updateLabelbotState(LABELBOT_STATES.READY);
+                    }
                 })
                 .catch((e) => {
                     Messages.danger('LabelBOT could not be initialized.');
@@ -254,8 +262,16 @@ export default {
     },
     watch: {
         labelbotIsActive(active) {
-            if (active && !this.labelbotWorker) {
+            if (!active) {
+                return;
+            }
+
+            if (!this.labelbotWorker) {
                 this.initLabelbotWorker();
+            } else if (!this.labelbotWorkerReady) {
+                // LabelBOT was turned off and on again while the worker is still
+                // initializing.
+                this.updateLabelbotState(LABELBOT_STATES.INITIALIZING);
             }
         },
         image(image) {
