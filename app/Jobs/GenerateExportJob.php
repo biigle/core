@@ -44,6 +44,14 @@ class GenerateExportJob extends Job
         }
 
         $this->export->generate();
+
+        // The export may have been deleted while the archive was generated.
+        if (!ExportFile::whereKey($this->export->id)->exists()) {
+            $this->export->deleteFile();
+
+            return;
+        }
+
         $this->export->ready_at = new Carbon;
         $this->export->save();
 

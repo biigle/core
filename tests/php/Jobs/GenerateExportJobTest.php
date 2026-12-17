@@ -39,6 +39,33 @@ class GenerateExportJobTest extends TestCase
         Notification::assertNothingSent();
     }
 
+    public function testHandleDeletedDuringGeneration()
+    {
+        Storage::fake('exports');
+        Notification::fake();
+        $export = $this->createExport(User::factory()->create());
+
+        $deleting = new class extends ExportFile {
+            protected $table = 'export_files';
+
+            public function generate(): void
+            {
+                parent::generate();
+                // Delete via query so the model's deleted event does not remove the
+                // file, which simulates a deletion before the file was written.
+                static::whereKey($this->id)->delete();
+            }
+        };
+        $deleting->setRawAttributes($export->getAttributes(), true);
+        $deleting->exists = true;
+
+        (new GenerateExportJob($deleting))->handle();
+
+        Storage::disk('exports')->assertMissing("{$export->id}.zip");
+        $this->assertNull($export->fresh());
+        Notification::assertNothingSent();
+    }
+
     protected function createExport(User $user, $readyAt = null): ExportFile
     {
         $export = new ExportFile;
