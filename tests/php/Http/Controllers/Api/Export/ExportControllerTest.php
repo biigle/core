@@ -72,13 +72,15 @@ class ExportControllerTest extends ApiTestCase
     public function testStoreExcept(string $type)
     {
         $excluded = $this->createEntity($type);
-        $this->createEntity($type);
+        $expect = [$this->createEntity($type)];
         $this->beGlobalAdmin();
+        if ($type === 'users') {
+            $expect[] = $this->globalAdmin()->id;
+        }
 
         $this->postJson("/api/v1/export/{$type}", ['except' => [$excluded]])
             ->assertStatus(201);
 
-        $expect = $this->getAllIdsExcept($type, $excluded);
         $this->assertEqualsCanonicalizing($expect, ExportFile::firstOrFail()->entity_ids);
 
         $zip = $this->generateAndOpenArchive();
@@ -119,16 +121,13 @@ class ExportControllerTest extends ApiTestCase
     public function testStoreExceptString()
     {
         $excluded = VolumeTest::create();
-        VolumeTest::create();
+        $other = VolumeTest::create();
         $this->beGlobalAdmin();
 
         $this->postJson('/api/v1/export/volumes', ['except' => (string) $excluded->id])
             ->assertStatus(201);
 
-        $this->assertEqualsCanonicalizing(
-            $this->getAllIdsExcept('volumes', $excluded->id),
-            ExportFile::firstOrFail()->entity_ids
-        );
+        $this->assertSame([$other->id], ExportFile::firstOrFail()->entity_ids);
     }
 
     public function testStorePersistsRequest()
@@ -282,15 +281,6 @@ class ExportControllerTest extends ApiTestCase
             'label-trees' => ['users.json'],
             'users' => [],
         };
-    }
-
-    protected function getAllIdsExcept(string $type, int $excluded): array
-    {
-        return ExportType::fromRoute($type)
-            ->query()
-            ->where('id', '!=', $excluded)
-            ->pluck('id')
-            ->all();
     }
 
     protected function generateAndOpenArchive(): ZipArchive
