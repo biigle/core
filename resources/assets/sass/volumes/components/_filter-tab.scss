@@ -24,3 +24,15 @@
         margin-left: $padding-base-horizontal;
     }
 }
+
+.filter-form__restriction {
+    display: flex;
+
+    .form-group {
+        flex: 1;
+    }
+
+    .form-group + .form-group {
+        margin-left: $padding-base-horizontal;
+    }
+}

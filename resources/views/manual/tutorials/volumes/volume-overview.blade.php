@@ -36,6 +36,9 @@
             <li>Last, click <button class="btn btn-default btn-xs">Add rule</button> to activate the filter rule. It will be added to the list of filter rules that define your file filter.</li>
         </ol>
         <p>
+            Properties that can occur multiple times in a file (like annotations, annotations with a certain label or image/video labels) can be combined with a count restriction. Choose "less than", "exactly" or "more than" and enter a number to only find files with a certain number of them. For example, you can find all images with more than 2 annotations with the label "Laser point". Without a count restriction, a filter rule matches all files which have at least one of them.
+        </p>
+        <p>
             Whenever a new rule is added to the file filter, the files displayed in the thumbnail grid are instantly updated. Only files matching <em>all</em> filter rules are displayed. Alternatively, you can switch to the <button class="btn btn-default btn-xs">or</button> mode, where files are displayed which match only <em>one or more</em> of the filter rules. You can remove a filter rule with a click on the <button type="button" class="close" style="float:none;"><span aria-hidden="true">&times;</span></button> button next to it. Reset all filters with a click on <button class="btn btn-default btn-xs"><span class="fa fa-times" aria-hidden="true"></span></button>.
         </p>
         <p>

@@ -49,6 +49,9 @@ export default {
             negate: false,
             mode: 'filter',
             operator: 'and',
+            // Optional count restriction ('lt', 'eq' or 'gt') of countable filters.
+            restrictionOperator: null,
+            restrictionCount: 1,
         };
     },
     computed: {
@@ -65,6 +68,30 @@ export default {
         },
         selectComponent() {
             return this.selectedFilter.selectComponent;
+        },
+        selectedFilterCountable() {
+            return !!(this.selectedFilter && this.selectedFilter.countable);
+        },
+        hasRestriction() {
+            return this.selectedFilterCountable && this.restrictionOperator !== null;
+        },
+        restrictionMinCount() {
+            // No file has less than 0 matching items.
+            return this.restrictionOperator === 'lt' ? 1 : 0;
+        },
+        restrictionValid() {
+            return !this.hasRestriction ||
+                (Number.isInteger(this.restrictionCount) && this.restrictionCount >= this.restrictionMinCount);
+        },
+        restriction() {
+            if (!this.hasRestriction) {
+                return null;
+            }
+
+            return {
+                operator: this.restrictionOperator,
+                count: this.restrictionCount,
+            };
         },
         hasRules() {
             return this.rules.length > 0;
@@ -178,25 +205,38 @@ export default {
             // handle all other types (Objects, null)
             return itemData === ruleData;
         },
+        restrictionsAreEqual(a, b) {
+            // Rules that were saved before restrictions were introduced don't have one.
+            a = a || null;
+            b = b || null;
+
+            if (a === null || b === null) {
+                return a === b;
+            }
+
+            return a.operator === b.operator && a.count === b.count;
+        },
         hasRule(rule) {
             return this.rules.findIndex((item) => {
                 return item.id === rule.id &&
                     item.negate === rule.negate &&
-                    this.itemsAreEqual(item.data, rule.data);
+                    this.itemsAreEqual(item.data, rule.data) &&
+                    this.restrictionsAreEqual(item.restriction, rule.restriction);
             }) !== -1;
         },
         addRule(data) {
-            if (!this.selectedFilter) return;
+            if (!this.selectedFilter || !this.restrictionValid) return;
 
             let rule = {
                 id: this.selectedFilter.id,
                 data: data,
                 negate: this.negate,
+                restriction: this.restriction,
             };
             if (this.hasRule(rule)) return;
 
             this.startLoading();
-            this.selectedFilter.getSequence(this.volumeId, data)
+            this.selectedFilter.getSequence(this.volumeId, data, rule.restriction)
                 .catch(handleErrorResponse)
                 .then((response) => this.ruleAdded(rule, response))
                 .finally(this.finishLoading);
@@ -206,7 +246,7 @@ export default {
             if (!filter) return;
 
             this.startLoading();
-            filter.getSequence(this.volumeId, rule.data)
+            filter.getSequence(this.volumeId, rule.data, rule.restriction || null)
                 .catch(handleErrorResponse)
                 .then((response) => this.setRuleSequence(rule, response.data))
                 .finally(this.finishLoading);
@@ -228,6 +268,8 @@ export default {
             this.negate = false;
             this.mode = 'filter';
             this.operator = 'and';
+            this.restrictionOperator = null;
+            this.restrictionCount = 1;
         },
         activateFilterMode() {
             this.mode = 'filter';
