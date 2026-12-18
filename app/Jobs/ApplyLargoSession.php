@@ -621,9 +621,9 @@ class ApplyLargoSession extends Job implements ShouldQueue
                 // old annotation labels may be deleted and there will be nothing
                 // to copy any more.
                 if ($labelModel === ImageAnnotationLabel::class) {
-                    (new CopyImageAnnotationFeatureVector($annotationLabel))->handle();
+                    (new CopyImageAnnotationFeatureVector($annotationLabel))->copyFeatureVector();
                 } else {
-                    (new CopyVideoAnnotationFeatureVector($annotationLabel))->handle();
+                    (new CopyVideoAnnotationFeatureVector($annotationLabel))->copyFeatureVector();
                 }
             });
     }
@@ -665,9 +665,10 @@ class ApplyLargoSession extends Job implements ShouldQueue
         // a fresh snapshot that sees the new label.
         //
         // This can still deadlock with transactions that hold KEY SHARE locks on the
-        // annotations (via FK checks of label inserts or feature vector upserts) while
-        // they wait for rows that this job modified. The transaction in handle() is
-        // retried in this case.
+        // annotations (via FK checks) while they wait for rows that this job modified.
+        // ProcessAnnotatedFile and CopyAnnotationFeatureVector prevent this by locking
+        // the annotations first. For anything else, the transaction in handle() is
+        // retried.
         foreach ($chunks as $chunk) {
             $toDeleteQuery($chunk)->orderBy('id')->lockForUpdate()->pluck('id');
         }

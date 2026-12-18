@@ -531,7 +531,7 @@ class ProcessAnnotatedImageTest extends TestCase
             $annotation = ImageAnnotationTest::create(['image_id' => $file->id, 'points' => [200, 200], 'shape' => Shape::POINT]);
             $annotationLabels[] = ImageAnnotationLabelTest::create(['annotation_id' => $annotation->id]);
         }
-        // The labels of one annotation may be split across batches.
+        // An annotation may have multiple labels in a batch.
         $annotationLabels[] = ImageAnnotationLabelTest::create(['annotation_id' => $annotation->id]);
 
         $job = new ProcessAnnotatedImageBatchStub($file);
@@ -588,6 +588,29 @@ class ProcessAnnotatedImageTest extends TestCase
         $this->assertSame(range(1, 384), $iafv2->fresh()->vector->toArray());
     }
 
+    public function testGenerateFeatureVectorReplacedAnnotationLabel()
+    {
+        Storage::fake('test');
+        $annotation = ImageAnnotationTest::create([
+            'points' => [200, 200],
+            'shape' => Shape::POINT,
+        ]);
+        $oldLabel = ImageAnnotationLabelTest::create(['annotation_id' => $annotation->id]);
+        $newLabel = null;
+        $job = new ProcessAnnotatedImageStub(
+            $annotation->image,
+            skipPatches: true,
+            skipSvgs: true
+        );
+        $job->beforePyworkerRequest = function () use ($annotation, $oldLabel, &$newLabel) {
+            $newLabel = ImageAnnotationLabelTest::create(['annotation_id' => $annotation->id]);
+            $oldLabel->delete();
+        };
+
+        $job->handle();
+        $this->assertSame([$newLabel->id], ImageAnnotationLabelFeatureVector::pluck('id')->all());
+    }
+
     public function testGenerateFeatureVectorDeletedAnnotationLabel()
     {
         Storage::fake('test');
@@ -603,8 +626,7 @@ class ProcessAnnotatedImageTest extends TestCase
             skipPatches: true,
             skipSvgs: true
         );
-        // The labels are already loaded at this point, so this simulates a label that
-        // is deleted while the feature vector is generated.
+        // This simulates a label that is deleted while the feature vector is generated.
         $job->beforePyworkerRequest = fn () => $annotationLabel->delete();
 
         $job->handle();
@@ -627,13 +649,40 @@ class ProcessAnnotatedImageTest extends TestCase
 
         $job = new ProcessAnnotatedImageStub($file);
         $job->mock = $image;
-        // The labels are already loaded at this point, so this simulates a label that
-        // is deleted while the feature vectors are generated. All feature vectors are
-        // in the same batch, so the batch fails and each row must be retried.
+        // This simulates a label that is deleted while the feature vectors are
+        // generated. The other feature vectors of the batch must still be written.
         $job->beforePyworkerRequest = fn () => $deleted->delete();
         $job->handle();
 
         $expect = [$annotationLabels[0]->id, $annotationLabels[2]->id];
+        $this->assertSame($expect, ImageAnnotationLabelFeatureVector::orderBy('id')->pluck('id')->all());
+    }
+
+    public function testGenerateFeatureVectorDeletedAnnotationLabelBeforeUpsert()
+    {
+        Storage::fake('test');
+        $image = $this->getImageMock(3);
+        $image->shouldReceive('crop')->andReturn($image);
+        $image->shouldReceive('writeToBuffer')->andReturn('abc123');
+        $file = ImageTest::create();
+        $annotationLabels = [];
+        for ($i = 0; $i < 3; $i++) {
+            $annotation = ImageAnnotationTest::create(['image_id' => $file->id, 'points' => [200, 200], 'shape' => Shape::POINT]);
+            $annotationLabels[] = ImageAnnotationLabelTest::create(['annotation_id' => $annotation->id]);
+        }
+        // Use the first label so the individual retry fails for it, too.
+        $deleted = $annotationLabels[0];
+
+        $job = new ProcessAnnotatedImageStub($file);
+        $job->mock = $image;
+        // The labels are already loaded at this point, so the upsert of the batch fails
+        // with a foreign key violation. Use a query instead of $deleted->delete()
+        // because the failed upsert also rolls back the deletion, so it must be possible
+        // to repeat it.
+        $job->beforeUpsert = fn () => $deleted->newQuery()->whereKey($deleted->id)->delete();
+        $job->handle();
+
+        $expect = [$annotationLabels[1]->id, $annotationLabels[2]->id];
         $this->assertSame($expect, ImageAnnotationLabelFeatureVector::orderBy('id')->pluck('id')->all());
     }
 
@@ -921,6 +970,17 @@ class ProcessAnnotatedImageStub extends ProcessAnnotatedImage
     public $featureVector;
     public $capturedCropBoxes = [];
     public $beforePyworkerRequest;
+    public $beforeUpsert;
+
+    protected function getFeatureVectorModel(): string
+    {
+        // This is called after the labels were loaded and right before the upsert.
+        if ($this->beforeUpsert) {
+            ($this->beforeUpsert)();
+        }
+
+        return parent::getFeatureVectorModel();
+    }
 
     public function getVipsImage(string $path, array $options = [])
     {

@@ -44,14 +44,14 @@ abstract class ProcessAnnotatedFile extends GenerateFeatureVectors
     use SerializesModels, InteractsWithQueue;
 
     /**
-     * Number of feature vectors that are written to the database with a single query.
+     * Number of annotations whose feature vectors are written to the database with a
+     * single query.
      *
-     * Feature vectors are only visible to other jobs once the batch is written. A
-     * CopyAnnotationFeatureVector job for a label that is attached in the meantime
-     * finds no feature vector to copy, and computed feature vectors of an unwritten
-     * batch are lost if the job fails. Generating a feature vector is much slower
-     * than writing it, so a small batch keeps most of the performance benefit while
-     * reducing these issues.
+     * Computed feature vectors of an unwritten batch are lost if the job fails. Also,
+     * the annotations of a batch are locked while it is written, and a label that is
+     * attached between loading the labels and the commit may get no feature vector.
+     * Generating a feature vector is much slower than writing it, so a small batch
+     * keeps most of the performance benefit while reducing these issues.
      *
      * @var int
      */
@@ -395,36 +395,21 @@ abstract class ProcessAnnotatedFile extends GenerateFeatureVectors
             }
         };
 
-        $this->updateOrCreateFeatureVectors($annotations, $generator());
+        $this->updateOrCreateFeatureVectors($generator());
     }
 
     /**
      * Create the feature vectors based on the Python script output.
-     *
-     * @param Collection<int, TAnnotation> $annotations
      */
-    protected function updateOrCreateFeatureVectors(Collection $annotations, \Generator $output): void
+    protected function updateOrCreateFeatureVectors(\Generator $output): void
     {
-        $annotations = $annotations->load('labels.label')->keyBy('id');
         // Write the feature vectors in batches with a single query each instead of a
         // query for each feature vector.
         $vectors = [];
         foreach ($output as $row) {
-            $annotation = $annotations->get($row[0]);
             // Same conversion as the Vector cast of the model, which is not applied
             // by upsert().
-            $vector = (string) new Vector($row[1]);
-
-            foreach ($annotation->labels as $al) {
-                $vectors[$al->id] = [
-                    'id' => $al->id,
-                    'annotation_id' => $annotation->id,
-                    'label_id' => $al->label_id,
-                    'label_tree_id' => $al->label->label_tree_id,
-                    'volume_id' => $this->file->volume_id,
-                    'vector' => $vector,
-                ];
-            }
+            $vectors[$row[0]] = (string) new Vector($row[1]);
 
             if (count($vectors) >= static::FEATURE_VECTOR_BATCH_SIZE) {
                 $this->upsertFeatureVectors($vectors);
@@ -437,6 +422,8 @@ abstract class ProcessAnnotatedFile extends GenerateFeatureVectors
 
     /**
      * Insert or update feature vectors.
+     *
+     * @param array<int, string> $vectors Map of annotation IDs to feature vectors.
      */
     protected function upsertFeatureVectors(array $vectors): void
     {
@@ -447,19 +434,19 @@ abstract class ProcessAnnotatedFile extends GenerateFeatureVectors
         // The transactions become savepoints if this runs inside another transaction,
         // which are rolled back on error so the outer transaction is not aborted.
         try {
-            DB::transaction(fn () => $this->doUpsertFeatureVectors(array_values($vectors)));
+            DB::transaction(fn () => $this->doUpsertFeatureVectors($vectors));
         } catch (QueryException $e) {
-            // SQLSTATE 23503 is a foreign key violation. An annotation or annotation
-            // label was deleted while the feature vectors were generated. A single
-            // violation fails the whole batch so retry each row individually to only
-            // skip the affected ones.
+            // SQLSTATE 23503 is a foreign key violation. An annotation label was
+            // deleted between loading the labels and the upsert. A single violation
+            // fails the whole batch so retry each annotation individually to only skip
+            // the affected ones.
             if ($e->getCode() !== '23503') {
                 throw $e;
             }
 
-            foreach ($vectors as $vector) {
+            foreach ($vectors as $annotationId => $vector) {
                 try {
-                    DB::transaction(fn () => $this->doUpsertFeatureVectors([$vector]));
+                    DB::transaction(fn () => $this->doUpsertFeatureVectors([$annotationId => $vector]));
                 } catch (QueryException $e) {
                     if ($e->getCode() !== '23503') {
                         throw $e;
@@ -471,11 +458,51 @@ abstract class ProcessAnnotatedFile extends GenerateFeatureVectors
 
     /**
      * Perform the upsert query for a batch of feature vectors.
+     *
+     * This must run in a transaction so the annotation locks are held during the upsert.
+     *
+     * @param array<int, string> $vectors Map of annotation IDs to feature vectors.
      */
     protected function doUpsertFeatureVectors(array $vectors): void
     {
+        // Wait for concurrent ApplyLargoSession jobs before the upsert. The FK checks
+        // of the upsert could otherwise lock an annotation and then wait for a label
+        // that was deleted by the other job, while the other job waits to delete the
+        // annotation (deadlock). The annotations must be locked in ascending ID order,
+        // same as in ApplyLargoSession.
+        //
+        // The labels are loaded by a separate query after the locks were acquired, so
+        // they include the changes of the other job.
+        $annotations = $this->getBaseAnnotationQuery()
+            ->select('id')
+            ->whereIn('id', array_keys($vectors))
+            ->orderBy('id')
+            ->sharedLock()
+            ->with('labels.label')
+            ->get();
+
+        $rows = [];
+        foreach ($annotations as $annotation) {
+            // Use a consistent order because concurrent jobs for the same file could
+            // otherwise deadlock on the feature vector rows.
+            foreach ($annotation->labels->sortBy('id') as $al) {
+                $rows[] = [
+                    'id' => $al->id,
+                    'annotation_id' => $annotation->id,
+                    'label_id' => $al->label_id,
+                    'label_tree_id' => $al->label->label_tree_id,
+                    'volume_id' => $this->file->volume_id,
+                    'vector' => $vectors[$annotation->id],
+                ];
+            }
+        }
+
+        if (empty($rows)) {
+            return;
+        }
+
         $this->getFeatureVectorModel()::upsert(
-            $vectors,
+            $rows,
             ['id'],
             ['annotation_id', 'label_id', 'label_tree_id', 'volume_id', 'vector']
         );

@@ -8,6 +8,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Queue\Attributes\DeleteWhenMissingModels;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\DB;
 
 #[DeleteWhenMissingModels]
 abstract class CopyAnnotationFeatureVector extends Job
@@ -30,25 +31,46 @@ abstract class CopyAnnotationFeatureVector extends Job
      */
     public function handle()
     {
-        $vector = $this->getFeatureVectorQuery()->first();
-        if (!is_null($vector)) {
-            try {
-                $this->updateOrCreateFeatureVector([
-                    'id' => $this->annotationLabel->id,
-                    'annotation_id' => $this->annotationLabel->annotation_id,
-                    'label_id' => $this->annotationLabel->label_id,
-                    'label_tree_id' => $this->annotationLabel->label->label_tree_id,
-                    'volume_id' => $vector->volume_id,
-                    'vector' => $vector->vector,
-                ]);
-            } catch (QueryException $e) {
-                // SQLSTATE 23503 is a foreign key violation. The annotation or
-                // annotation label was deleted between the query and the insert.
-                if ($e->getCode() !== '23503') {
-                    throw $e;
-                }
+        try {
+            DB::transaction(function () {
+                // Wait for concurrent ApplyLargoSession jobs before the insert. The FK
+                // checks of the insert could otherwise lock the annotation and then wait
+                // for the label that was deleted by the other job, while the other job
+                // waits to delete the annotation (deadlock).
+                $this->annotationLabel->annotation()->sharedLock()->pluck('id');
+                $this->copyFeatureVector();
+            });
+        } catch (QueryException $e) {
+            // SQLSTATE 23503 is a foreign key violation. The annotation label was
+            // deleted before the insert. The annotation itself is locked.
+            if ($e->getCode() !== '23503') {
+                throw $e;
             }
         }
+    }
+
+    /**
+     * Copy the feature vector without locking the annotation.
+     *
+     * Use this instead of handle() if the current transaction already holds a lock on
+     * the annotation. This avoids a savepoint for each annotation label.
+     */
+    public function copyFeatureVector(): void
+    {
+        $vector = $this->getFeatureVectorQuery()->first();
+
+        if (is_null($vector)) {
+            return;
+        }
+
+        $this->updateOrCreateFeatureVector([
+            'id' => $this->annotationLabel->id,
+            'annotation_id' => $this->annotationLabel->annotation_id,
+            'label_id' => $this->annotationLabel->label_id,
+            'label_tree_id' => $this->annotationLabel->label->label_tree_id,
+            'volume_id' => $vector->volume_id,
+            'vector' => $vector->vector,
+        ]);
     }
 
     /**
