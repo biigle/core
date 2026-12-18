@@ -2,7 +2,7 @@ import Messages from '@/core/messages/store.js';
 import VideoAnnotationApi from '../api/videoAnnotations.js';
 import {getRoundToPrecision} from '../utils.js';
 import {interpolate} from 'polymorph-js';
-import {ref, watch} from 'vue';
+import {ref, toRaw, watch} from 'vue';
 
 let SHAPE_CACHE;
 let PENDING_ID_COUNTER = 0;
@@ -32,9 +32,12 @@ export default class Annotation {
         // annotation tracks. If we just take the refs from this.frames naively, this triggers
         // a huge cascade of Vue getters and produces a significant lag starting with a couple
         // of thousand annotations. The watcher eliminates this inefficiency.
+        // The same applies to the time segments that are used to compute the MaxN of the
+        // timeline annotation tracks.
         watch(this._revision, () => {
             this.startFrame = this.frames[0];
             this.endFrame = this.frames[this.frames.length - 1];
+            this.timeSegments = this._getTimeSegments();
         }, { immediate: true });
     }
 
@@ -106,17 +109,6 @@ export default class Annotation {
         }
     }
 
-    get gapRanges() {
-        let ranges = [];
-        this.frames.map(function (value, index, frames) {
-            if (value === null) {
-                ranges.push([frames[index - 1], frames[index + 1]]);
-            }
-        });
-
-        return ranges;
-    }
-
     get isSelected() {
         return this.selected !== false;
     }
@@ -177,7 +169,8 @@ export default class Annotation {
             return [];
         }
 
-        let frames = this.frames;
+        // Iterating the raw array avoids a reactive getter call for each element.
+        const frames = toRaw(this.frames);
         let i = frames.length - 1;
 
         if (i === 0) {
@@ -301,13 +294,9 @@ export default class Annotation {
             return false;
         }
 
-        for (let i = this.gapRanges.length - 1; i >= 0; i--) {
-            if (rtp(this.gapRanges[i][0]) < time && rtp(this.gapRanges[i][1]) > time) {
-                return true;
-            }
-        }
-
-        return false;
+        // Segments and gaps partition [startFrame, endFrame] and the boundary frames
+        // belong to the segments.
+        return !this.timeSegments.some(([from, to]) => rtp(from) <= time && time <= rtp(to));
     }
 
     overlapsTime(other) {
@@ -449,5 +438,28 @@ export default class Annotation {
 
     delete() {
         return VideoAnnotationApi.delete({id: this.id});
+    }
+
+    _getTimeSegments() {
+        // Iterating the raw array avoids a reactive getter call for each element.
+        const frames = toRaw(this.frames);
+        if (frames.length === 0) {
+            return [];
+        }
+
+        const segments = [];
+        let start = frames[0];
+        for (let i = 1; i < frames.length; i++) {
+            // A gap splits an annotation into separate segments.
+            if (frames[i] === null) {
+                segments.push([start, frames[i - 1]]);
+                start = frames[i + 1];
+                i += 1;
+            }
+        }
+
+        segments.push([start, frames[frames.length - 1]]);
+
+        return segments;
     }
 }
