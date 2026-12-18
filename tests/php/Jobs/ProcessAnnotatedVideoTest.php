@@ -534,6 +534,30 @@ class ProcessAnnotatedVideoTest extends TestCase
         $this->assertSame(range(0, 383), $vectors[0]->vector->toArray());
     }
 
+    public function testGenerateFeatureVectorReplacedAnnotationLabel()
+    {
+        Storage::fake('test');
+        $video = $this->getFrameMock();
+        $video->shouldReceive('crop')->andReturn($video);
+        $video->shouldReceive('writeToBuffer')->andReturn('abc123');
+        $annotation = VideoAnnotationTest::create([
+            'points' => [[200, 200]],
+            'frames' => [1],
+            'shape' => Shape::POINT,
+        ]);
+        $oldLabel = VideoAnnotationLabelTest::create(['annotation_id' => $annotation->id]);
+        $newLabel = null;
+        $job = new ProcessAnnotatedVideoStub($annotation->video);
+        $job->mock = $video;
+        $job->beforePyworkerRequest = function () use ($annotation, $oldLabel, &$newLabel) {
+            $newLabel = VideoAnnotationLabelTest::create(['annotation_id' => $annotation->id]);
+            $oldLabel->delete();
+        };
+
+        $job->handle();
+        $this->assertSame([$newLabel->id], VideoAnnotationLabelFeatureVector::pluck('id')->all());
+    }
+
     public function testGenerateFeatureVectorDeletedAnnotationLabel()
     {
         Storage::fake('test');
@@ -550,8 +574,7 @@ class ProcessAnnotatedVideoTest extends TestCase
         ]);
         $job = new ProcessAnnotatedVideoStub($annotation->video);
         $job->mock = $video;
-        // The labels are already loaded at this point, so this simulates a label that
-        // is deleted while the feature vector is generated.
+        // This simulates a label that is deleted while the feature vector is generated.
         $job->beforePyworkerRequest = fn () => $annotationLabel->delete();
 
         $job->handle();
@@ -574,13 +597,40 @@ class ProcessAnnotatedVideoTest extends TestCase
 
         $job = new ProcessAnnotatedVideoStub($file);
         $job->mock = $video;
-        // The labels are already loaded at this point, so this simulates a label that
-        // is deleted while the feature vectors are generated. All feature vectors are
-        // in the same batch, so the batch fails and each row must be retried.
+        // This simulates a label that is deleted while the feature vectors are
+        // generated. The other feature vectors of the batch must still be written.
         $job->beforePyworkerRequest = fn () => $deleted->delete();
         $job->handle();
 
         $expect = [$annotationLabels[0]->id, $annotationLabels[2]->id];
+        $this->assertSame($expect, VideoAnnotationLabelFeatureVector::orderBy('id')->pluck('id')->all());
+    }
+
+    public function testGenerateFeatureVectorDeletedAnnotationLabelBeforeUpsert()
+    {
+        Storage::fake('test');
+        $video = $this->getFrameMock(3);
+        $video->shouldReceive('crop')->andReturn($video);
+        $video->shouldReceive('writeToBuffer')->andReturn('abc123');
+        $file = VideoTest::create();
+        $annotationLabels = [];
+        for ($i = 0; $i < 3; $i++) {
+            $annotation = VideoAnnotationTest::create(['video_id' => $file->id, 'points' => [[200, 200]], 'frames' => [1], 'shape' => Shape::POINT]);
+            $annotationLabels[] = VideoAnnotationLabelTest::create(['annotation_id' => $annotation->id]);
+        }
+        // Use the first label so the individual retry fails for it, too.
+        $deleted = $annotationLabels[0];
+
+        $job = new ProcessAnnotatedVideoStub($file);
+        $job->mock = $video;
+        // The labels are already loaded at this point, so the upsert of the batch fails
+        // with a foreign key violation. Use a query instead of $deleted->delete()
+        // because the failed upsert also rolls back the deletion, so it must be possible
+        // to repeat it.
+        $job->beforeUpsert = fn () => $deleted->newQuery()->whereKey($deleted->id)->delete();
+        $job->handle();
+
+        $expect = [$annotationLabels[1]->id, $annotationLabels[2]->id];
         $this->assertSame($expect, VideoAnnotationLabelFeatureVector::orderBy('id')->pluck('id')->all());
     }
 
@@ -653,7 +703,7 @@ class ProcessAnnotatedVideoTest extends TestCase
             $annotation = VideoAnnotationTest::create(['video_id' => $file->id, 'points' => [[200, 200]], 'frames' => [1], 'shape' => Shape::POINT]);
             $annotationLabels[] = VideoAnnotationLabelTest::create(['annotation_id' => $annotation->id]);
         }
-        // The labels of one annotation may be split across batches.
+        // An annotation may have multiple labels in a batch.
         $annotationLabels[] = VideoAnnotationLabelTest::create(['annotation_id' => $annotation->id]);
 
         $job = new ProcessAnnotatedVideoBatchStub($file);
@@ -1056,6 +1106,17 @@ class ProcessAnnotatedVideoStub extends ProcessAnnotatedVideo
     public $times = [];
     public $throwGetFrame = false;
     public $beforePyworkerRequest;
+    public $beforeUpsert;
+
+    protected function getFeatureVectorModel(): string
+    {
+        // This is called after the labels were loaded and right before the upsert.
+        if ($this->beforeUpsert) {
+            ($this->beforeUpsert)();
+        }
+
+        return parent::getFeatureVectorModel();
+    }
 
     public function calculateSeekWindow(string $path): float
     {
