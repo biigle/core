@@ -455,14 +455,8 @@ export default {
                     return;
                 }
 
-                for (var i = this.metadataFilenames.length - 1; i >= 0; i--) {
-                    if (this.filenames.includes(this.metadataFilenames[i])) {
-                        this.filesDontMatchMetadata = false;
-                        return;
-                    }
-                }
-
-                this.filesDontMatchMetadata = true;
+                let filenames = new Set(parseFilenames(this.filenames));
+                this.filesDontMatchMetadata = !this.metadataFilenames.some(f => filenames.has(f));
             }, 1000, 'compare-volume-filenames-with-metadata');
         },
     },
