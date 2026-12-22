@@ -18,6 +18,7 @@ use Biigle\Tests\VideoAnnotationTest;
 use Biigle\Tests\VideoTest;
 use Biigle\VideoAnnotationLabelFeatureVector;
 use Biigle\VolumeFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use TestCase;
@@ -837,6 +838,14 @@ class ApplyLargoSessionTest extends TestCase
             $this->assertSame([$label2->id], $annotation->labels()->pluck('label_id')->all());
         }
         Queue::assertNotPushed(RemoveImageAnnotationPatches::class);
+    }
+
+    protected function assertQueriesWithinParamLimit(): void
+    {
+        $limit = config('biigle.db_param_limit');
+        DB::listen(function ($query) use ($limit) {
+            $this->assertLessThanOrEqual($limit, count($query->bindings), $query->sql);
+        });
     }
 
     protected function setJobId(VolumeFile $file, string $id): void
