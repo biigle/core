@@ -110,7 +110,7 @@
         <h4><a name="annotation-area-report"></a>Area</h4>
 
         <p>
-            The image annotation area report is an XLSX spreadsheet of all area annotations (rectangle, circle, ellipse and polygon) with their width and height in pixels (px) and their area in px². Line string annotations are included, too, with the "width" set to the total length of the line string. If a laser point detection was performed, the width and height in m and the area in m² is included as well.
+            The image annotation area report is an XLSX spreadsheet of all area annotations (rectangle, circle, ellipse and polygon) with their width and height in pixels (px) and their area in px². Line string annotations are included, too, with the "width" set to the total length of the line string. If the area of the image is known from the <a href="{{route('manual-tutorials', ['volumes', 'file-metadata'])}}">image metadata</a> or a laser point detection, the width and height in m and the area in m² is included as well. If both are available, the area from the image metadata is used. The area of the image is included, too, so the percentage cover of the annotations can be computed.
         </p>
         <div class="panel panel-warning">
             <div class="panel-body text-warning">
@@ -141,6 +141,8 @@
             <li><strong>Annotation width (px)</strong> See the width in m for the interpretation of this value for different shapes.</li>
             <li><strong>Annotation height (px)</strong> See the height in m for the interpretation of this value for different shapes.</li>
             <li><strong>Annotation area (px²)</strong></li>
+            <li><strong>Image area (m²)</strong> Only available if the area is known from the image metadata or a laser point detection. Can be used to compute the percentage cover of the annotation.</li>
+            <li><strong>Image area (px²)</strong> Can be used to compute the percentage cover of the annotation.</li>
         </ol>
 
         <p>
@@ -193,7 +195,7 @@
             <li>
                 <strong>Additional attributes of the image</strong>
                 <p>
-                    The additional attributes of the image are encoded as a JSON object. The content may vary depending on the BIIGLE modules that are installed and the operations performed on the image (e.g. a laser point detection to calculate the area of an image). This column can be hidden via the <code>Hide the attributes column</code> checkbox.
+                    The additional attributes of the image are encoded as a JSON object. The content may vary depending on the BIIGLE modules that are installed and the operations performed on the image (e.g. a laser point detection to calculate the area of an image). The column is empty if there are no additional attributes for the image. This column can be hidden via the <code>Hide the attributes column</code> checkbox.
                 </p>
             </li>
             <li><strong>Annotation ID</strong></li>
@@ -262,7 +264,7 @@ Animalia
                 <strong>Circle:</strong> The first line contains the x and y coordinates of the center of the circle. The x value of the second line is the radius of the circle.
             </li>
             <li>
-                <strong>Ellipse:</strong> Similar to the rectangle. The first two vertices are the end points of the major axis. The next two vertices are the end points of the minor axis.
+                <strong>Ellipse:</strong> The four vertices are the end points of the two axes in (counter-)clockwise order. The first and third vertices are the end points of one axis, the second and fourth vertices are the end points of the other axis.
             </li>
             <li>
                 <strong>Line string:</strong> Each line contains the x and y coordinates of one of the vertices describing the line string.
@@ -372,7 +374,7 @@ Animalia
             <li>
                 <strong>Additional attributes of the video</strong>
                 <p>
-                    The additional attributes of the video are encoded as a JSON object. The content may vary depending on the BIIGLE modules that are installed and the available metadata for the video. (e.g. MIME type, size, width and height). This column can be hidden via the <code>Hide the attributes column</code> checkbox.
+                    The additional attributes of the video are encoded as a JSON object. The content may vary depending on the BIIGLE modules that are installed and the available metadata for the video. (e.g. MIME type, size, width and height). The column is empty if there are no additional attributes for the video. This column can be hidden via the <code>Hide the attributes column</code> checkbox.
                 </p>
             </li>
         </ol>

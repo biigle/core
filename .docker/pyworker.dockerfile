@@ -1,4 +1,4 @@
-FROM python:3.13
+FROM python:3.13.18@sha256:f25cbd3f7c73c28bdcab476c93c93a2ec90970a8f5b8a7810533654207822390
 
 COPY .docker/requirements.txt /tmp/requirements.txt
 

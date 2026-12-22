@@ -3,14 +3,18 @@
 namespace Biigle\Http\Requests;
 
 use Biigle\Enums\Shape;
+use Biigle\Http\Requests\Traits\ValidatesAnnotationGuideline;
 use Biigle\Image;
 use Biigle\Label;
 use Biigle\Rules\AnnotationPoints;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class StoreImageAnnotations extends FormRequest
 {
+    use ValidatesAnnotationGuideline;
+
     /**
      * Maximum number of new annotations that can be created in a single request.
      *
@@ -28,7 +32,7 @@ class StoreImageAnnotations extends FormRequest
     /**
      * The images on which the annotations should be created.
      *
-     * @var \Illuminate\Database\Eloquent\Collection<\Biigle\Image>
+     * @var \Illuminate\Database\Eloquent\Collection<int, \Biigle\Image>
      */
     public $images;
 
@@ -89,6 +93,7 @@ class StoreImageAnnotations extends FormRequest
             '*.confidence' => 'required|numeric|between:0,1',
             '*.shape' => ['bail', 'required', 'integer', Rule::in($shapeIds)],
             '*.points' => 'bail|required|array',
+            '*.guideline_id' => 'nullable|integer',
         ];
     }
 
@@ -101,8 +106,11 @@ class StoreImageAnnotations extends FormRequest
     public function withValidator($validator)
     {
         if (count($this->all()) > self::LIMIT) {
-            $validator->errors()->add('limit', 'No more than 100 annotations can be created with a single request.');
-            $this->failedValidation($validator);
+            // Don't use $validator->errors() here because it would run all rules on the
+            // oversized input first.
+            throw ValidationException::withMessages([
+                'limit' => 'No more than 100 annotations can be created with a single request.',
+            ]);
         }
 
         $validator->after(function ($validator) {
@@ -126,6 +134,42 @@ class StoreImageAnnotations extends FormRequest
 
             if ($this->labelIds->count() !== $this->labels->count()) {
                 $validator->errors()->add('label_id', 'The label id does not exist.');
+            }
+        });
+
+        $validator->after(function ($validator) {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
+            // The guideline lookups are memoized per volume, so this does not perform
+            // queries for each item.
+            foreach ($this->all() as $index => $annotation) {
+                $guideline = $this->validateGuideline(
+                    $validator,
+                    $this->images->find(intval($annotation['image_id']))->volume_id,
+                    intval($annotation['guideline_id'] ?? 0) ?: null,
+                    "{$index}.guideline_id"
+                );
+
+                if (is_null($guideline)) {
+                    continue;
+                }
+
+                $labelId = intval($annotation['label_id']);
+                $this->validateGuidelineLabel(
+                    $validator,
+                    $guideline,
+                    $labelId,
+                    "{$index}.label_id"
+                );
+                $this->validateGuidelineShape(
+                    $validator,
+                    $guideline,
+                    Shape::from(intval($annotation['shape'])),
+                    $labelId,
+                    "{$index}.shape"
+                );
             }
         });
     }

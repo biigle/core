@@ -8,12 +8,14 @@ import Styles from '@/annotations/stores/styles.js';
 import VectorLayer from '@biigle/ol/layer/Vector';
 import VectorSource from '@biigle/ol/source/Vector';
 import { isInvalidShape } from '@/annotations/utils.js';
+import {markRaw} from 'vue';
 import { never, primaryAction } from '@biigle/ol/events/condition';
 import { penTouchXorShift, penTouchOrShift } from '@/annotations/ol/events/condition.js';
 import { Point } from '@biigle/ol/geom';
 import { simplifyPolygon } from "@/annotations/ol/PolygonValidator";
 import { setOrUnsetProperty } from '@/utils.js';
 import { addRightClickDragPanToMap } from '@/annotations/utils.js';
+import { getGuidelineShape, INTERACTION_MODE_SHAPES } from '../../utils.js';
 
 /**
  * Mixin for the videoScreen component that contains logic for the draw interactions.
@@ -113,6 +115,10 @@ export default {
         draw(name) {
             if (this['isDrawing' + name]) {
                 this.resetInteractionMode();
+            // The buttons of disallowed shapes are disabled but the keyboard shortcuts
+            // still call this method.
+            } else if (!this.isShapeAllowed(getGuidelineShape('draw' + name))) {
+                return;
             } else if (this.hasNoSelectedLabel && !this.labelbotIsActive) {
                 this.requireSelectedLabel();
             } else if (this.canAdd) {
@@ -144,15 +150,7 @@ export default {
             this.draw('MagicWand');
         },
         maybeUpdateDrawInteractionMode(mode) {
-            let shape = mode.slice(4); // Remove the 'draw' prefix.
-
-            if (this.isDrawingAlignedRectangle) {
-                shape = 'Rectangle';
-            }
-
-            if (this.isDrawingMagicWand) {
-                shape = 'Polygon';
-            }
+            const shape = INTERACTION_MODE_SHAPES[mode];
 
             this.resetPendingAnnotation(shape);
 
@@ -238,7 +236,9 @@ export default {
             if (lastFrame === undefined) {
                 return;
             }
-
+            // We need to pause the video otherwise no annotation would be
+            // visible as an anchor for the LabelBOT popup.
+            this.pause();
             this.$emit('seek', lastFrame);
         },
         finishDrawAnnotation() {
@@ -246,7 +246,7 @@ export default {
                 if (this.hasPendingAnnotation) {
                     if (this.labelbotIsActive) {
                         // If we don't seek to the last frame, no annotation would be
-                        // visible as an anchor for the  labelbot popup.
+                        // visible as an anchor for the LabelBOT popup.
                         this.seekToLastFrame(this.pendingAnnotation);
                     }
                     if (this.isDrawingWholeFrame && !this.pendingAnnotation.frames.includes(this.video.currentTime)) {
@@ -265,6 +265,11 @@ export default {
         finishTrackAnnotation() {
             if (this.isDrawing) {
                 if (this.hasPendingAnnotation) {
+                    if (this.labelbotIsActive) {
+                        // If we don't seek to the last frame, no annotation would be
+                        // visible as an anchor for the LabelBOT popup.
+                        this.seekToLastFrame(this.pendingAnnotation);
+                    }
                     this.$emit('track-annotation', this.pendingAnnotation);
                     this.resetPendingAnnotation(this.pendingAnnotation.shape);
                 }
@@ -339,6 +344,12 @@ export default {
             const points = this.getPointsFromGeometry(e.feature.getGeometry());
             this.pendingAnnotation.points.push(points);
 
+            // We add temporarily the feature to the pending annotation
+            // so in case LabelBOT did not return any results, the unique id of 
+            // the feature could be used as LabelBOT popup id and also we need the geometry of the feature
+            // to place the LabelBOT's empty overlay/popup correctly.
+            this.pendingAnnotation.feature = markRaw(e.feature);
+
             // The LabelBOT image is always created because the user could decide to
             // enable LabelBOT while they draw the pending annotation.
             if (!this.pendingAnnotation.screenshotPromise) {
@@ -347,7 +358,16 @@ export default {
 
             // Wait for the LabelBOT image before playing the video again.
             if (!this.video.ended && this.autoplayDraw > 0 && this.video.playbackRate > 0) {
-                this.pendingAnnotation.screenshotPromise.then(() => {
+                const pendingAnnotation = this.pendingAnnotation;
+                pendingAnnotation.screenshotPromise.then(() => {
+                    // Don't move away from the frame where a LabelBOT popup will be
+                    // anchored. If the annotation was already finished (e.g. single
+                    // annotation mode), this.pendingAnnotation was replaced and the
+                    // LabelBOT request may not have incremented the request counter yet.
+                    if (this.labelbotHasPendingRequests || (this.labelbotIsActive && this.pendingAnnotation !== pendingAnnotation)) {
+                        return;
+                    }
+
                     this.play();
                     window.clearTimeout(this.autoplayDrawTimeout);
                     const elapsedVideoTime = (this.autoplayDraw / this.video.playbackRate) * 1000;
@@ -414,7 +434,7 @@ export default {
         },
         draftAnnotationUsesLabelColor() {
             this.updateDraftAnnotationColor(this.selectedLabel);
-        }
+        },
     },
     created() {
         if (this.canAdd) {

@@ -30,6 +30,7 @@ export default {
             labelbotMaxRequests: 1,
             labelbotMessageID: 0,
             labelbotWorker: null,
+            labelbotWorkerReady: false,
             labelBotWorkerListeners: [],
             labelbotTimeout: TIMEOUTS.length - 1, // off
         };
@@ -38,8 +39,11 @@ export default {
         labelbotIsActive() {
             return this.labelbotState === LABELBOT_STATES.INITIALIZING || this.labelbotState === LABELBOT_STATES.READY || this.labelbotState === LABELBOT_STATES.COMPUTING || this.labelbotState === LABELBOT_STATES.BUSY;
         },
-        labelbotIsComputing() {
-            return this.labelbotState === LABELBOT_STATES.COMPUTING;
+        // We use the request counter instead of the COMPUTING state to block navigation,
+        // because the state can change (e.g. LabelBOT is turned off or a 429 is
+        // received) while a request is still pending.
+        labelbotHasPendingRequests() {
+            return this.labelbotRequestsInFlight > 0;
         },
         labelbotOverlayCount() {
             return this.labelbotOverlays.length;
@@ -100,7 +104,14 @@ export default {
                     if (e.data?.error) {
                         throw e.data.error;
                     }
-                    this.updateLabelbotState(LABELBOT_STATES.READY);
+
+                    this.labelbotWorkerReady = true;
+
+                    // Don't turn LabelBOT on again if it was turned off (e.g. by
+                    // selecting a label) while the worker was initializing.
+                    if (this.labelbotState === LABELBOT_STATES.INITIALIZING) {
+                        this.updateLabelbotState(LABELBOT_STATES.READY);
+                    }
                 })
                 .catch((e) => {
                     Messages.danger('LabelBOT could not be initialized.');
@@ -129,7 +140,7 @@ export default {
         },
         showLabelbotPopup(annotation) {
             this.labelbotOverlays.push(annotation);
-            this.focusedPopupKey = annotation.id;
+            this.focusedPopupKey = annotation.id ?? annotation.feature.ol_uid;
             Keyboard.setActiveSet('labelbot');
         },
         updateLabelbotState(labelbotState) {
@@ -139,9 +150,11 @@ export default {
             const index = this.labelbotOverlays.indexOf(annotation);
             if (index !== -1) {
                 this.labelbotOverlays.splice(index, 1);
-                this.focusedPopupKey = this.labelbotOverlays[this.labelbotOverlays.length - 1]?.id;
+                const lastOverlay = this.labelbotOverlays[this.labelbotOverlays.length - 1];
 
-                if (!this.focusedPopupKey) {
+                if (lastOverlay) {
+                    this.focusedPopupKey = lastOverlay.id ?? lastOverlay.feature.ol_uid;
+                } else {
                     Keyboard.setActiveSet('default');
                 }
             }
@@ -151,8 +164,27 @@ export default {
             this.focusedPopupKey = -1;
             Keyboard.setActiveSet('default');
         },
+        // Apply the annotation filter but keep annotations with an open LabelBOT popup.
+        // The popup is anchored to the feature of the annotation, which only exists if
+        // the annotation is not filtered. This happens if the label that LabelBOT
+        // attached to a new annotation doesn't match the filter.
+        filterAnnotationsKeepingLabelbot(filter, annotations) {
+            const filtered = filter.filter(annotations);
+            const labelbotIds = this.labelbotOverlays
+                .map(a => a.id ?? a.pendingAnnotation?.id)
+                .filter(id => id !== undefined && id !== null);
+
+            if (labelbotIds.length === 0) {
+                return filtered;
+            }
+
+            const filteredSet = new Set(filtered);
+
+            // Preserve the original order of the annotations.
+            return annotations.filter(a => filteredSet.has(a) || labelbotIds.includes(a.id));
+        },
         changeLabelbotFocusedPopup(annotation) {
-            this.focusedPopupKey = annotation.id;
+            this.focusedPopupKey = annotation.id ?? annotation.feature.ol_uid;
         },
         saveLabelbotAnnotation(annotation, saveCallback) {
             if (this.labelbotState === LABELBOT_STATES.INITIALIZING) {
@@ -164,41 +196,78 @@ export default {
             }
 
             this.updateLabelbotState(LABELBOT_STATES.COMPUTING);
-            // Make sure the LabelBOT image is not sent in the API request to create the
-            // annotation.
+
+            // Make sure the LabelBOT image, feature, pending video annotation and the
+            // remove callback are not sent in the API request to create the annotation.
             const labelbotImage = annotation.labelbotImage;
-            annotation.labelbotImage = undefined;
             delete annotation.labelbotImage;
+
+            const feature = annotation.feature;
+            delete annotation.feature;
+
+            // JSON serialization drops functions, but we drop the callback manually anyway
+            const removeCallback = annotation.removeCallback;
+            delete annotation.removeCallback;
+
+            // Needed only in case of video annotations
+            let pendingVideoAnnotation;
+            if (annotation.pendingAnnotation) {
+                pendingVideoAnnotation = annotation.pendingAnnotation;
+                delete annotation.pendingAnnotation;
+            }
+
+            // We save the shape in case LabelBOT returns no results
+            // as the shape property is overwritten in the create API function
+            const shape = annotation.shape;
+
+            this.labelbotRequestsInFlight += 1;
 
             return this.generateFeatureVector(labelbotImage)
                 .then((featureVector) => {
-                    this.labelbotRequestsInFlight += 1;
                     annotation.feature_vector = featureVector;
 
                     return saveCallback(annotation);
                 })
-                .then(annotation => {
-                    if (this.labelbotRequestsInFlight === 1) {
+                .then(savedAnnotation => {
+                    // Don't turn LabelBOT on again if the user turned it off while the
+                    // request was pending.
+                    if (this.labelbotIsActive && this.labelbotRequestsInFlight === 1) {
                         this.updateLabelbotState(LABELBOT_STATES.READY);
                     }
+                    if (!savedAnnotation) {
+                        // We return annotation and not savedAnnotation, because savedAnnotation is null 
+                        annotation.feature = feature;
+                        annotation.labelbotNoResults = true;
+                        annotation.shape = shape;
+                        annotation.removeCallback = removeCallback;
 
-                    return annotation;
+                        if (pendingVideoAnnotation) {
+                            annotation.pendingAnnotation = pendingVideoAnnotation;
+                        }
+
+                        delete annotation.feature_vector;
+
+                        return annotation;
+                    }
+                    return savedAnnotation;
                 })
                 .catch((e) => {
-                    if (e.status === 429) {
-                        this.updateLabelbotState(LABELBOT_STATES.BUSY);
-                    } else if (this.labelbotRequestsInFlight === 1) {
-                        this.updateLabelbotState(LABELBOT_STATES.READY);
+                    // Don't turn LabelBOT on again if the user turned it off while the
+                    // request was pending.
+                    if (this.labelbotIsActive) {
+                        if (e.status === 429) {
+                            this.updateLabelbotState(LABELBOT_STATES.BUSY);
+                        } else if (this.labelbotRequestsInFlight === 1) {
+                            this.updateLabelbotState(LABELBOT_STATES.READY);
+                        }
                     }
 
                     throw e;
                 })
-                .finally((annotation) => {
+                .finally(() => {
                     if (this.labelbotRequestsInFlight > 0) {
                         this.labelbotRequestsInFlight -= 1;
                     }
-
-                    return annotation;
                 });
         },
         initLabelBot() {
@@ -212,8 +281,16 @@ export default {
     },
     watch: {
         labelbotIsActive(active) {
-            if (active && !this.labelbotWorker) {
+            if (!active) {
+                return;
+            }
+
+            if (!this.labelbotWorker) {
                 this.initLabelbotWorker();
+            } else if (!this.labelbotWorkerReady) {
+                // LabelBOT was turned off and on again while the worker is still
+                // initializing.
+                this.updateLabelbotState(LABELBOT_STATES.INITIALIZING);
             }
         },
         image(image) {

@@ -387,7 +387,7 @@ export default {
         selectFile(file, directory, path, event) {
             let selectedFiles = directory.files.filter(f => f.selected);
             if (event?.ctrlKey && selectedFiles.length > 0) {
-                selectedFiles.push(file)
+                selectedFiles.push(file);
                 if (selectedFiles.length === directory.files.length) {
                     this.selectDirectory(directory, path);
                 } else {
