@@ -89,10 +89,22 @@ return [
             'root' => storage_path('reports'),
         ],
 
+        'exports' => [
+            'driver' => 'local',
+            'root' => storage_path('exports'),
+        ],
+
         'largo' => [
             'driver' => 'local',
             'root' => storage_path('app/public/largo-patches'),
             'url' => env('APP_URL').'/storage/largo-patches',
+            'visibility' => 'public',
+        ],
+
+        'annotation-guideline' => [
+            'driver' => 'local',
+            'root' => storage_path('app/public/annotation-guidelines'),
+            'url' => env('APP_URL').'/storage/annotation-guidelines',
             'visibility' => 'public',
         ],
     ],

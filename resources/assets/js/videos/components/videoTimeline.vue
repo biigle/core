@@ -93,6 +93,12 @@ export default {
             type: Number,
             default: 0,
         },
+        // The revision sum of the annotations alone may not change if a different
+        // filter is applied.
+        filterRevision: {
+            type: Number,
+            default: 0,
+        },
         pendingAnnotation: {
             type: Object,
             default() {
@@ -179,7 +185,7 @@ export default {
             };
         },
         annotationRevision() {
-            let revision = this.annotations.reduce((acc, ann) => acc + ann.revision, 0);
+            let revision = this.annotations.reduce((acc, ann) => acc + ann.revision, this.filterRevision);
             if (this.pendingAnnotation) {
                 revision += this.pendingAnnotation.revision;
             }
@@ -243,7 +249,7 @@ export default {
             // decimals. otherwise the comparison below may not work correctly.
             // Example: 12.3 is smaller than 12.33 although the comparison expects
             // it to be equal.
-            return Math.round(t * 1e4) / 1e4
+            return Math.round(t * 1e4) / 1e4;
         },
         startUpdateLoop() {
             let now = Date.now();
@@ -279,7 +285,7 @@ export default {
 
             if (this.watchForCrossedFrame && time >= startFrame) {
                 this.watchForCrossedFrame = false;
-                this.$emit('reached-annotation', this.nextAnnotationStartFrame)
+                this.$emit('reached-annotation', this.nextAnnotationStartFrame);
                 this.findNextAnnotationStartFrame(this.nextAnnotationStartFrame);
             }
 
