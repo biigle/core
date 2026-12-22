@@ -16,7 +16,7 @@ class FilenameController extends Controller
      * @apiPermission projectMember
      *
      * @apiParam {Number} id The volume ID
-     * @apiParam {String} pattern The filename pattern. May be a full filename like `abcde.jpg` or a pattern like `a*.jpg` where `*` matches any string of zero or more characters. Example: `a*.jpg` will match `abcde.jpg` as well as `a.jpg`. Example 2: `*3.jpg` will match `123.jpg` as well as `3.jpg`. Alternatively, a comma separated list of exact filenames (without wildcards) may be given, e.g. `a.jpg,b.jpg`.
+     * @apiParam {String} pattern The filename pattern. May be a full filename like `abcde.jpg` or a pattern like `a*.jpg` where `*` matches any string of zero or more characters. Example: `a*.jpg` will match `abcde.jpg` as well as `a.jpg`. Example 2: `*3.jpg` will match `123.jpg` as well as `3.jpg`. Alternatively, a comma separated list of exact filenames (without wildcards) may be given, e.g. `a.jpg,b.jpg`. Filenames that contain a comma must be enclosed in double quotes, e.g. `"a,b.jpg"`.
      *
      * @apiSuccessExample {json} Success response:
      * [1, 5, 6]
@@ -33,14 +33,9 @@ class FilenameController extends Controller
         // Escape trailing backslashes, else there would be an error with ilike.
         $pattern = preg_replace('/\\\\$/', '\\\\\\\\', $pattern);
 
-        $files = explode(',', $pattern);
-        if (count($files) > 1) {
-            $files = collect($files)->map(
-                function ($f) {
-                    $filename = trim($f);
-                    return strlen($filename) > 0 ? $filename : null;
-                }
-            )->whereNotNull();
+        // Do exact matches for multiple files or files that contain a comma in the name.
+        if (str_contains($pattern, ',')) {
+            $files = collect(Volume::parseFilesQueryString($pattern));
 
             return $files->chunk(1000)->flatMap(fn ($chunk)
                 => $volume->files()->whereIn('filename', $chunk)->pluck('id'));
