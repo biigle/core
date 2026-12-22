@@ -46,4 +46,45 @@ class AnyFileLabelControllerTest extends ApiTestCase
             ->assertStatus(200)
             ->assertExactJson([$video->id]);
     }
+
+    public function testIndexCountRestrictionImage()
+    {
+        $id = $this->volume()->id;
+
+        $image1 = ImageTest::create(['volume_id' => $id, 'filename' => 'a.jpg']);
+        ImageLabelTest::create(['image_id' => $image1->id]);
+        ImageLabelTest::create(['image_id' => $image1->id]);
+
+        $image2 = ImageTest::create(['volume_id' => $id, 'filename' => 'b.jpg']);
+        ImageLabelTest::create(['image_id' => $image2->id]);
+
+        $image3 = ImageTest::create(['volume_id' => $id, 'filename' => 'c.jpg']);
+
+        $url = "/api/v1/volumes/{$id}/files/filter/labels";
+        $this->beGuest();
+
+        $this->get("{$url}?operator=gt&count=1")->assertExactJson([$image1->id]);
+        $this->get("{$url}?operator=eq&count=1")->assertExactJson([$image2->id]);
+        $this->get("{$url}?operator=eq&count=0")->assertExactJson([$image3->id]);
+        $response = $this->get("{$url}?operator=lt&count=2");
+        $this->assertEqualsCanonicalizing([$image2->id, $image3->id], $response->json());
+        $this->getJson("{$url}?operator=foo&count=1")->assertStatus(422);
+    }
+
+    public function testIndexCountRestrictionVideo()
+    {
+        $id = $this->volume(['media_type' => MediaType::VIDEO])->id;
+
+        $video1 = VideoTest::create(['volume_id' => $id, 'filename' => 'a.mp4']);
+        VideoLabelTest::create(['video_id' => $video1->id]);
+        VideoLabelTest::create(['video_id' => $video1->id]);
+
+        $video2 = VideoTest::create(['volume_id' => $id, 'filename' => 'b.mp4']);
+
+        $url = "/api/v1/volumes/{$id}/files/filter/labels";
+        $this->beGuest();
+
+        $this->get("{$url}?operator=gt&count=1")->assertExactJson([$video1->id]);
+        $this->get("{$url}?operator=lt&count=1")->assertExactJson([$video2->id]);
+    }
 }

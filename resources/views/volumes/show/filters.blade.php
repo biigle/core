@@ -42,10 +42,23 @@
                     </select>
                 </div>
             </div>
-            <div v-if="hasSelectComponent" class="select-component">
-                <component :is="selectComponent" :volume-id="volumeId" v-on:select="addRule"></component>
+            <div v-if="selectedFilterCountable" class="filter-form__restriction">
+                <div class="form-group">
+                    <select class="form-control" v-model="restrictionOperator" title="Restrict the number of matching items per file">
+                        <option :value="null">no count restriction</option>
+                        <option value="lt">less than</option>
+                        <option value="eq">exactly</option>
+                        <option value="gt">more than</option>
+                    </select>
+                </div>
+                <div v-if="hasRestriction" class="form-group" :class="{'has-error': !restrictionValid}">
+                    <input class="form-control" type="number" :min="restrictionMinCount" step="1" v-model.number="restrictionCount" title="Number of matching items per file" required>
+                </div>
             </div>
-            <button v-else-if="selectedFilter" type="submit" class="btn btn-default pull-right" v-on:click="addRule(null)" :disabled="loading || null">Add rule</button>
+            <div v-if="hasSelectComponent" class="select-component">
+                <component :is="selectComponent" :volume-id="volumeId" :disabled="loading || !restrictionValid" v-on:select="addRule"></component>
+            </div>
+            <button v-else-if="selectedFilter" type="submit" class="btn btn-default pull-right" v-on:click="addRule(null)" :disabled="loading || !restrictionValid || null">Add rule</button>
             <div v-if="helpText" class="help-block" v-text="helpText"></div>
         </form>
         <ul class="list-group">

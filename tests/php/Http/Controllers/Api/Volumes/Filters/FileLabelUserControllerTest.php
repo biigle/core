@@ -70,4 +70,51 @@ class FileLabelUserControllerTest extends ApiTestCase
             ->assertStatus(200)
             ->assertExactJson([$video->id]);
     }
+
+    public function testIndexCountRestrictionImage()
+    {
+        $vid = $this->volume()->id;
+        $uid = $this->editor()->id;
+
+        $image1 = ImageTest::create(['volume_id' => $vid, 'filename' => 'a.jpg']);
+        ImageLabelTest::create(['image_id' => $image1->id, 'user_id' => $uid]);
+        ImageLabelTest::create(['image_id' => $image1->id, 'user_id' => $uid]);
+
+        $image2 = ImageTest::create(['volume_id' => $vid, 'filename' => 'b.jpg']);
+        ImageLabelTest::create(['image_id' => $image2->id, 'user_id' => $uid]);
+        ImageLabelTest::create(['image_id' => $image2->id, 'user_id' => $this->admin()->id]);
+
+        $image3 = ImageTest::create(['volume_id' => $vid, 'filename' => 'c.jpg']);
+
+        $url = "/api/v1/volumes/{$vid}/files/filter/labels/users/{$uid}";
+        $this->beGuest();
+
+        $this->get("{$url}?operator=gt&count=1")->assertExactJson([$image1->id]);
+        $this->get("{$url}?operator=eq&count=1")->assertExactJson([$image2->id]);
+        $response = $this->get("{$url}?operator=lt&count=2");
+        $this->assertEqualsCanonicalizing([$image2->id, $image3->id], $response->json());
+        $this->getJson("{$url}?operator=lt&count=-1")->assertStatus(422);
+    }
+
+    public function testIndexCountRestrictionVideo()
+    {
+        $vid = $this->volume(['media_type' => MediaType::VIDEO])->id;
+        $uid = $this->editor()->id;
+
+        $video1 = VideoTest::create(['volume_id' => $vid, 'filename' => 'a.mp4']);
+        VideoLabelTest::create(['video_id' => $video1->id, 'user_id' => $uid]);
+        VideoLabelTest::create(['video_id' => $video1->id, 'user_id' => $uid]);
+
+        $video2 = VideoTest::create(['volume_id' => $vid, 'filename' => 'b.mp4']);
+        VideoLabelTest::create(['video_id' => $video2->id, 'user_id' => $uid]);
+
+        $video3 = VideoTest::create(['volume_id' => $vid, 'filename' => 'c.mp4']);
+
+        $url = "/api/v1/volumes/{$vid}/files/filter/labels/users/{$uid}";
+        $this->beGuest();
+
+        $this->get("{$url}?operator=gt&count=1")->assertExactJson([$video1->id]);
+        $response = $this->get("{$url}?operator=lt&count=2");
+        $this->assertEqualsCanonicalizing([$video2->id, $video3->id], $response->json());
+    }
 }

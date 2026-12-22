@@ -4,6 +4,21 @@ import LabelTypeahead from '@/label-trees/components/labelTypeahead.vue';
 import VolumesApi from '../api/volumes.js';
 import {handleErrorResponse} from '@/core/messages/store.js';
 
+/**
+ * Get the API query parameters of the optional count restriction of a filter rule.
+ *
+ * @param {Object} restriction Object with the `operator` ('lt', 'eq' or 'gt') and the `count`.
+ *
+ * @return {Object}
+ */
+let getRestrictionParams = function (restriction) {
+    if (!restriction) {
+        return {};
+    }
+
+    return {operator: restriction.operator, count: restriction.count};
+};
+
 let imageLabelsFilter = {
     id: 'fileLabels',
     types: ['image'],
@@ -17,8 +32,12 @@ let imageLabelsFilter = {
             };
         },
     },
-    getSequence(volumeId) {
-        return VolumesApi.queryFilesWithFileLabels({id: volumeId});
+    countable: true,
+    getSequence(volumeId, data, restriction) {
+        return VolumesApi.queryFilesWithFileLabels({
+            id: volumeId,
+            ...getRestrictionParams(restriction),
+        });
     },
 };
 
@@ -35,8 +54,12 @@ let videoLabelsFilter = {
             };
         },
     },
-    getSequence(volumeId) {
-        return VolumesApi.queryFilesWithFileLabels({id: volumeId});
+    countable: true,
+    getSequence(volumeId, data, restriction) {
+        return VolumesApi.queryFilesWithFileLabels({
+            id: volumeId,
+            ...getRestrictionParams(restriction),
+        });
     },
 };
 
@@ -133,8 +156,13 @@ let imageLabelUserFilter = {
                 .then(this.gotItems);
         },
     },
-    getSequence(volumeId, user) {
-        return VolumesApi.queryFilesWithLabelFromUser({id: volumeId, user_id: user.id});
+    countable: true,
+    getSequence(volumeId, user, restriction) {
+        return VolumesApi.queryFilesWithLabelFromUser({
+            id: volumeId,
+            user_id: user.id,
+            ...getRestrictionParams(restriction),
+        });
     },
 };
 
@@ -165,8 +193,13 @@ let videoLabelUserFilter = {
                 .then(this.gotItems);
         },
     },
-    getSequence(volumeId, user) {
-        return VolumesApi.queryFilesWithLabelFromUser({id: volumeId, user_id: user.id});
+    countable: true,
+    getSequence(volumeId, user, restriction) {
+        return VolumesApi.queryFilesWithLabelFromUser({
+            id: volumeId,
+            user_id: user.id,
+            ...getRestrictionParams(restriction),
+        });
     },
 };
 
@@ -216,8 +249,12 @@ let annotationFilter = {
     label: 'annotations',
     help: "All :types that (don't) contain annotations.",
     listComponent: FilterList,
-    getSequence(volumeId) {
-        return VolumesApi.queryFilesWithAnnotations({id: volumeId});
+    countable: true,
+    getSequence(volumeId, data, restriction) {
+        return VolumesApi.queryFilesWithAnnotations({
+            id: volumeId,
+            ...getRestrictionParams(restriction),
+        });
     },
 };
 
@@ -247,10 +284,12 @@ let annotationLabelFilter = {
                 .then(this.gotItems, handleErrorResponse);
         },
     },
-    getSequence(volumeId, label) {
+    countable: true,
+    getSequence(volumeId, label, restriction) {
         return VolumesApi.queryFilesWithAnnotationLabel({
             id: volumeId,
             label_id: label.id,
+            ...getRestrictionParams(restriction),
         });
     }
 };
@@ -280,8 +319,13 @@ let annotationUserFilter = {
                 .then(this.gotItems);
         },
     },
-    getSequence(volumeId, user) {
-        return VolumesApi.queryFilesWithAnnotationFromUser({id: volumeId, user_id: user.id});
+    countable: true,
+    getSequence(volumeId, user, restriction) {
+        return VolumesApi.queryFilesWithAnnotationFromUser({
+            id: volumeId,
+            user_id: user.id,
+            ...getRestrictionParams(restriction),
+        });
     },
 };
 
