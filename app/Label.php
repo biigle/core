@@ -3,6 +3,7 @@
 namespace Biigle;
 
 use Biigle\Observers\LabelObserver;
+use Biigle\Traits\ChunksInserts;
 use DB;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
@@ -26,7 +27,7 @@ use Illuminate\Database\Eloquent\Model;
 #[WithoutTimestamps]
 class Label extends Model
 {
-    use HasFactory;
+    use HasFactory, ChunksInserts;
 
     /**
      * Get the attributes that should be cast.

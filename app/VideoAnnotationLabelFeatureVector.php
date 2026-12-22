@@ -2,6 +2,7 @@
 
 namespace Biigle;
 
+use Biigle\Traits\ChunksInserts;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -12,7 +13,7 @@ use Pgvector\Laravel\Vector;
 #[WithoutTimestamps]
 class VideoAnnotationLabelFeatureVector extends Model
 {
-    use HasFactory;
+    use HasFactory, ChunksInserts;
 
     /**
      * Get the attributes that should be cast.

@@ -405,7 +405,7 @@ class LabelTreeImport extends Import
             'uuid' => $label['uuid'],
         ]);
 
-        Label::insert($labels->toArray());
+        Label::insertChunked($labels->toArray());
 
         // This is not the same than $labels. It might inclide already existing labels,
         // too because we want the ID map of all labels of the import and not only of all

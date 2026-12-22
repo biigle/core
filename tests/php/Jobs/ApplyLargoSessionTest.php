@@ -807,7 +807,8 @@ class ApplyLargoSessionTest extends TestCase
 
     public function testChunkChangedAnnotations()
     {
-        config(['biigle.db_param_limit' => 5]);
+        // Each new image annotation label has 6 columns.
+        config(['biigle.db_param_limit' => 6]);
 
         $user = UserTest::create();
         $image = ImageTest::create();
@@ -853,12 +854,6 @@ class ApplyLargoSessionTest extends TestCase
     {
         $limit = config('biigle.db_param_limit');
         DB::listen(function ($query) use ($limit) {
-            // The bulk insert of new annotation labels is chunked by a fixed number
-            // of rows that stays below the real limit, not by the configured limit.
-            if (str_starts_with(strtolower($query->sql), 'insert')) {
-                return;
-            }
-
             $this->assertLessThanOrEqual($limit, count($query->bindings), $query->sql);
         });
     }

@@ -39,11 +39,7 @@ class InitializeFeatureVectorChunk extends GenerateFeatureVectors
             ->get()
             ->keyBy('id');
 
-        // Chunk to avoid maximum insert parameter limit.
-        $this->getInsertData($models)->chunk(10000)->each(
-            fn ($chunk) =>
-            ImageAnnotationLabelFeatureVector::insert($chunk->toArray())
-        );
+        ImageAnnotationLabelFeatureVector::insertChunked($this->getInsertData($models)->all());
 
         $skipIds = VideoAnnotationLabelFeatureVector::whereIn('annotation_id', $this->videoAnnotationIds)
             ->distinct()
@@ -56,11 +52,7 @@ class InitializeFeatureVectorChunk extends GenerateFeatureVectors
             ->get()
             ->keyBy('id');
 
-        // Chunk to avoid maximum insert parameter limit.
-        $this->getInsertData($models)->chunk(10000)->each(
-            fn ($chunk) =>
-            VideoAnnotationLabelFeatureVector::insert($chunk->toArray())
-        );
+        VideoAnnotationLabelFeatureVector::insertChunked($this->getInsertData($models)->all());
     }
 
     /**

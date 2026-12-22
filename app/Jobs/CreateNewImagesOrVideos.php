@@ -63,16 +63,17 @@ class CreateNewImagesOrVideos extends Job implements ShouldQueue
         $hasFiles = $this->volume->files()->exists();
 
         DB::transaction(function () {
+            // Create the insert data in chunks to save memory.
             $chunks = collect($this->filenames)->chunk(1000);
             $metadata = $this->volume->getMetadata();
 
             if ($this->volume->isImageVolume()) {
                 $chunks->each(
-                    fn ($chunk) => Image::insert($this->createFiles($chunk->toArray(), $metadata))
+                    fn ($chunk) => Image::insertChunked($this->createFiles($chunk->toArray(), $metadata))
                 );
             } else {
                 $chunks->each(
-                    fn ($chunk) => Video::insert($this->createFiles($chunk->toArray(), $metadata))
+                    fn ($chunk) => Video::insertChunked($this->createFiles($chunk->toArray(), $metadata))
                 );
             }
         });

@@ -589,22 +589,17 @@ class ApplyLargoSession extends Job implements ShouldQueue
         // needs additional filters.
         $startId = $labelModel::orderBy('id', 'desc')->select('id')->first()->id;
 
-        collect($newAnnotationLabels)
-            // Chunk for huge requests which may run into the 65535 parameters limit of a
-            // single database call.
-            // See: https://github.com/biigle/largo/issues/76
-            ->chunk(5000)
-            ->each(function ($chunk) use ($labelModel) {
-                if ($labelModel === ImageAnnotationLabel::class) {
-                    $chunk = $chunk->map(function ($item) {
-                        $item['confidence'] = 1;
+        if ($labelModel === ImageAnnotationLabel::class) {
+            foreach ($newAnnotationLabels as &$item) {
+                $item['confidence'] = 1;
+            }
+            unset($item);
+        }
 
-                        return $item;
-                    });
-                }
-
-                $labelModel::insert($chunk->toArray());
-            });
+        // Chunk for huge requests which may run into the parameter limit of a single
+        // database call.
+        // See: https://github.com/biigle/largo/issues/76
+        $labelModel::insertChunked($newAnnotationLabels);
 
         // Free memory.
         unset($newAnnotationLabels);

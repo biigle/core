@@ -4,6 +4,7 @@ namespace Biigle;
 
 use Biigle\Contracts\Annotation as AnnotationContract;
 use Biigle\Enums\Shape;
+use Biigle\Traits\ChunksInserts;
 use Biigle\Traits\HasEstimatedCount;
 use DB;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -23,7 +24,7 @@ use Illuminate\Database\Eloquent\Model;
 #[Hidden(['pivot'])]
 abstract class Annotation extends Model implements AnnotationContract
 {
-    use HasEstimatedCount, HasFactory;
+    use HasEstimatedCount, HasFactory, ChunksInserts;
 
     /**
      * Get the attributes that should be cast.

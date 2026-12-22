@@ -563,7 +563,7 @@ class VolumeImport extends Import
             $volumeIds[] = $file['volume_id'];
         }
 
-        $modelClass::insert($toInsert);
+        $modelClass::insertChunked($toInsert);
         $newFiles = $modelClass::whereIn('volume_id', array_unique($volumeIds))
             ->pluck('id', 'uuid');
 
@@ -623,7 +623,7 @@ class VolumeImport extends Import
             }
         }
 
-        ImageLabel::insert($imageLabels);
+        ImageLabel::insertChunked($imageLabels);
     }
 
     /**
@@ -650,7 +650,7 @@ class VolumeImport extends Import
             }
         }
 
-        VideoLabel::insert($videoLabels);
+        VideoLabel::insertChunked($videoLabels);
     }
 
     /**
@@ -684,14 +684,14 @@ class VolumeImport extends Import
                 $currentIndex += 1;
 
                 if ($currentIndex >= $chunkSize) {
-                    ImageAnnotation::insert($annotations);
+                    ImageAnnotation::insertChunked($annotations);
                     $annotations = [];
                     $currentIndex = 0;
                 }
             }
         }
 
-        ImageAnnotation::insert($annotations);
+        ImageAnnotation::insertChunked($annotations);
         // Try to save memory where we can here. The annotation(labels) arrays can get
         // huge.
         unset($annotations);
@@ -734,14 +734,14 @@ class VolumeImport extends Import
                 $currentIndex += 1;
 
                 if ($currentIndex >= $chunkSize) {
-                    ImageAnnotationLabel::insert($annotationLabels);
+                    ImageAnnotationLabel::insertChunked($annotationLabels);
                     $annotationLabels = [];
                     $currentIndex = 0;
                 }
             }
         }
 
-        ImageAnnotationLabel::insert($annotationLabels);
+        ImageAnnotationLabel::insertChunked($annotationLabels);
     }
 
     /**
@@ -776,14 +776,14 @@ class VolumeImport extends Import
                 $currentIndex += 1;
 
                 if ($currentIndex >= $chunkSize) {
-                    VideoAnnotation::insert($annotations);
+                    VideoAnnotation::insertChunked($annotations);
                     $annotations = [];
                     $currentIndex = 0;
                 }
             }
         }
 
-        VideoAnnotation::insert($annotations);
+        VideoAnnotation::insertChunked($annotations);
         // Try to save memory where we can here. The annotation(labels) arrays can get
         // huge.
         unset($annotations);
@@ -825,13 +825,13 @@ class VolumeImport extends Import
                 $currentIndex += 1;
 
                 if ($currentIndex >= $chunkSize) {
-                    VideoAnnotationLabel::insert($annotationLabels);
+                    VideoAnnotationLabel::insertChunked($annotationLabels);
                     $annotationLabels = [];
                     $currentIndex = 0;
                 }
             }
         }
 
-        VideoAnnotationLabel::insert($annotationLabels);
+        VideoAnnotationLabel::insertChunked($annotationLabels);
     }
 }
