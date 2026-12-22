@@ -256,7 +256,9 @@ export default {
     watch: {
         option() {
             if (this.chart) {
-                this.chart.setOption(this.option);
+                // The default merge would keep the old series order and the series of
+                // users that are not part of the new data.
+                this.chart.setOption(this.option, {replaceMerge: ['series']});
             }
         },
     },
