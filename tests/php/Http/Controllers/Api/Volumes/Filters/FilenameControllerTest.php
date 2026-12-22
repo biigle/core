@@ -190,6 +190,11 @@ class FilenameControllerTest extends ApiTestCase
         $this->json('GET', "/api/v1/volumes/{$id}/files/filter/filename/{$pattern}")
             ->assertStatus(200)
             ->assertSimilarJson([$image->id, $image3->id]);
+
+        $pattern = rawurlencode('"3.jpg"');
+        $this->json('GET', "/api/v1/volumes/{$id}/files/filter/filename/{$pattern}")
+            ->assertStatus(200)
+            ->assertExactJson([$image3->id]);
     }
 
     public function testIndexCommaSeparatedVideoFilenames()

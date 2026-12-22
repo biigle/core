@@ -79,6 +79,7 @@ export default {
     data() {
         return {
             disks: [],
+            fileCount: 0,
             filenames: '',
             filesDontMatchMetadata: false,
             fileSource: FILE_SOURCE.REMOTE,
@@ -143,9 +144,6 @@ export default {
         },
         cannotSubmit() {
             return this.name === '' || this.url === '' || this.filenames === '' || this.loading;
-        },
-        fileCount() {
-            return parseFilenames(this.filenames).length;
         },
         fileCountText() {
             return numberFormatter.format(this.fileCount);
@@ -442,6 +440,12 @@ export default {
             }
         },
         filenames() {
+            // Not a computed property because parsing a huge list of filenames on each
+            // keystroke in the textarea could be slow.
+            debounce(() => {
+                this.fileCount = parseFilenames(this.filenames).length;
+            }, 250, 'update-volume-file-count');
+
             if (this.metadataFilenames.length === 0 || !this.filenames || !this.filenames.includes('.')) {
                 this.filesDontMatchMetadata = false;
                 return;
@@ -467,6 +471,8 @@ export default {
         this.handle = biigle.$require('volumes.handle');
         this.mediaType = biigle.$require('volumes.mediaType');
         this.filenames = biigle.$require('volumes.filenames');
+        // Set this immediately so the count is not 0 until the debounced update.
+        this.fileCount = parseFilenames(this.filenames).length;
         if (biigle.$require('volumes.filenamesFromMeta')) {
             this.metadataFilenames = parseFilenames(this.filenames);
         }
