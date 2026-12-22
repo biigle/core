@@ -5,7 +5,6 @@ namespace Biigle\Jobs;
 use Biigle\Events\VolumeFilesProcessed;
 use Biigle\Image;
 use Biigle\Services\MetadataParsing\VolumeMetadata;
-use Biigle\Traits\ChunksInserts;
 use Biigle\Video;
 use Biigle\Volume;
 use DB;
@@ -16,7 +15,7 @@ use Ramsey\Uuid\Uuid;
 
 class CreateNewImagesOrVideos extends Job implements ShouldQueue
 {
-    use InteractsWithQueue, SerializesModels, ChunksInserts;
+    use InteractsWithQueue, SerializesModels;
 
     /**
      * The volume to create the files for.
@@ -70,11 +69,11 @@ class CreateNewImagesOrVideos extends Job implements ShouldQueue
 
             if ($this->volume->isImageVolume()) {
                 $chunks->each(
-                    fn ($chunk) => $this->insertInChunks(Image::class, $this->createFiles($chunk->toArray(), $metadata))
+                    fn ($chunk) => Image::insertChunked($this->createFiles($chunk->toArray(), $metadata))
                 );
             } else {
                 $chunks->each(
-                    fn ($chunk) => $this->insertInChunks(Video::class, $this->createFiles($chunk->toArray(), $metadata))
+                    fn ($chunk) => Video::insertChunked($this->createFiles($chunk->toArray(), $metadata))
                 );
             }
         });

@@ -9,7 +9,7 @@ use TestCase;
 
 class ChunksInsertsTest extends TestCase
 {
-    public function testInsertInChunks()
+    public function testInsertChunked()
     {
         config(['biigle.db_param_limit' => 5]);
         $inserts = $this->listenForInserts();
@@ -18,7 +18,7 @@ class ChunksInsertsTest extends TestCase
             'description' => 'chunk test',
         ], range(1, 5));
 
-        (new ChunksInsertsStub)->insertInChunks(LabelSource::class, $rows);
+        ChunksInsertsStub::insertChunked($rows);
 
         // Two parameters per row and at most five parameters per query.
         $this->assertSame([4, 4, 2], $inserts->all());
@@ -29,14 +29,14 @@ class ChunksInsertsTest extends TestCase
         $this->assertSame(array_column($rows, 'name'), $names);
     }
 
-    public function testInsertInChunksEmpty()
+    public function testInsertChunkedEmpty()
     {
         $inserts = $this->listenForInserts();
-        (new ChunksInsertsStub)->insertInChunks(LabelSource::class, []);
+        ChunksInsertsStub::insertChunked([]);
         $this->assertEmpty($inserts->all());
     }
 
-    public function testInsertInChunksRowExceedsLimit()
+    public function testInsertChunkedRowExceedsLimit()
     {
         config(['biigle.db_param_limit' => 1]);
         $inserts = $this->listenForInserts();
@@ -45,7 +45,7 @@ class ChunksInsertsTest extends TestCase
             ['name' => 'source 2', 'description' => 'chunk test'],
         ];
 
-        (new ChunksInsertsStub)->insertInChunks(LabelSource::class, $rows);
+        ChunksInsertsStub::insertChunked($rows);
 
         // Rows can't be split so each row is inserted on its own.
         $this->assertSame([2, 2], $inserts->all());
@@ -68,9 +68,9 @@ class ChunksInsertsTest extends TestCase
     }
 }
 
-class ChunksInsertsStub
+class ChunksInsertsStub extends LabelSource
 {
-    use ChunksInserts {
-        insertInChunks as public;
-    }
+    use ChunksInserts;
+
+    protected $table = 'label_sources';
 }

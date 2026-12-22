@@ -6,7 +6,6 @@ use Biigle\Annotation;
 use Biigle\Enums\Shape;
 use Biigle\ImageAnnotation;
 use Biigle\ImageAnnotationLabelFeatureVector;
-use Biigle\Traits\ChunksInserts;
 use Biigle\VideoAnnotation;
 use Biigle\VideoAnnotationLabelFeatureVector;
 use Illuminate\Queue\InteractsWithQueue;
@@ -18,7 +17,7 @@ use League\Flysystem\UnableToReadFile;
 
 class InitializeFeatureVectorChunk extends GenerateFeatureVectors
 {
-    use InteractsWithQueue, ChunksInserts;
+    use InteractsWithQueue;
 
     public function __construct(
         public array $imageAnnotationIds,
@@ -40,10 +39,7 @@ class InitializeFeatureVectorChunk extends GenerateFeatureVectors
             ->get()
             ->keyBy('id');
 
-        $this->insertInChunks(
-            ImageAnnotationLabelFeatureVector::class,
-            $this->getInsertData($models)->all()
-        );
+        ImageAnnotationLabelFeatureVector::insertChunked($this->getInsertData($models)->all());
 
         $skipIds = VideoAnnotationLabelFeatureVector::whereIn('annotation_id', $this->videoAnnotationIds)
             ->distinct()
@@ -56,10 +52,7 @@ class InitializeFeatureVectorChunk extends GenerateFeatureVectors
             ->get()
             ->keyBy('id');
 
-        $this->insertInChunks(
-            VideoAnnotationLabelFeatureVector::class,
-            $this->getInsertData($models)->all()
-        );
+        VideoAnnotationLabelFeatureVector::insertChunked($this->getInsertData($models)->all());
     }
 
     /**

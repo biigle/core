@@ -2,6 +2,7 @@
 
 namespace Biigle;
 
+use Biigle\Traits\ChunksInserts;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -14,7 +15,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 abstract class VolumeFileLabel extends Model
 {
-    use HasFactory;
+    use HasFactory, ChunksInserts;
 
     /**
      * Get the attributes that should be cast.

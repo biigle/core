@@ -2,6 +2,7 @@
 
 namespace Biigle;
 
+use Biigle\Traits\ChunksInserts;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -16,7 +17,7 @@ use Illuminate\Database\Eloquent\Model;
 #[Fillable(['label_id', 'user_id', 'annotation_id'])]
 abstract class AnnotationLabel extends Model
 {
-    use HasFactory;
+    use HasFactory, ChunksInserts;
 
     /**
      * Get the attributes that should be cast.

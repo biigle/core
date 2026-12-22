@@ -2,6 +2,7 @@
 
 namespace Biigle;
 
+use Biigle\Traits\ChunksInserts;
 use DB;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
@@ -23,7 +24,7 @@ use Illuminate\Database\Eloquent\Model;
 #[WithoutTimestamps]
 class Label extends Model
 {
-    use HasFactory;
+    use HasFactory, ChunksInserts;
 
     /**
      * Get the attributes that should be cast.

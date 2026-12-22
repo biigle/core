@@ -7,7 +7,6 @@ use Biigle\Events\LargoSessionSaved;
 use Biigle\ImageAnnotation;
 use Biigle\ImageAnnotationLabel;
 use Biigle\Label;
-use Biigle\Traits\ChunksInserts;
 use Biigle\User;
 use Biigle\VideoAnnotation;
 use Biigle\VideoAnnotationLabel;
@@ -20,7 +19,7 @@ use Throwable;
 
 class ApplyLargoSession extends Job implements ShouldQueue
 {
-    use InteractsWithQueue, ChunksInserts;
+    use InteractsWithQueue;
 
     /**
      * The queue to push this job to.
@@ -415,7 +414,7 @@ class ApplyLargoSession extends Job implements ShouldQueue
         // Chunk for huge requests which may run into the parameter limit of a single
         // database call.
         // See: https://github.com/biigle/largo/issues/76
-        $this->insertInChunks($labelModel, $newAnnotationLabels);
+        $labelModel::insertChunked($newAnnotationLabels);
 
         // Free memory.
         unset($newAnnotationLabels);

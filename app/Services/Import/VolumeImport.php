@@ -10,7 +10,6 @@ use Biigle\ImageLabel;
 use Biigle\Jobs\PostprocessVolumeImport;
 use Biigle\Project;
 use Biigle\Rules\VolumeUrl;
-use Biigle\Traits\ChunksInserts;
 use Biigle\User;
 use Biigle\Video;
 use Biigle\VideoAnnotation;
@@ -25,8 +24,6 @@ use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
 class VolumeImport extends Import
 {
-    use ChunksInserts;
-
     /**
      * Caches the decoded volume import file.
      *
@@ -566,7 +563,7 @@ class VolumeImport extends Import
             $volumeIds[] = $file['volume_id'];
         }
 
-        $this->insertInChunks($modelClass, $toInsert);
+        $modelClass::insertChunked($toInsert);
         $newFiles = $modelClass::whereIn('volume_id', array_unique($volumeIds))
             ->pluck('id', 'uuid');
 
@@ -626,7 +623,7 @@ class VolumeImport extends Import
             }
         }
 
-        $this->insertInChunks(ImageLabel::class, $imageLabels);
+        ImageLabel::insertChunked($imageLabels);
     }
 
     /**
@@ -653,7 +650,7 @@ class VolumeImport extends Import
             }
         }
 
-        $this->insertInChunks(VideoLabel::class, $videoLabels);
+        VideoLabel::insertChunked($videoLabels);
     }
 
     /**
@@ -687,14 +684,14 @@ class VolumeImport extends Import
                 $currentIndex += 1;
 
                 if ($currentIndex >= $chunkSize) {
-                    $this->insertInChunks(ImageAnnotation::class, $annotations);
+                    ImageAnnotation::insertChunked($annotations);
                     $annotations = [];
                     $currentIndex = 0;
                 }
             }
         }
 
-        $this->insertInChunks(ImageAnnotation::class, $annotations);
+        ImageAnnotation::insertChunked($annotations);
         // Try to save memory where we can here. The annotation(labels) arrays can get
         // huge.
         unset($annotations);
@@ -737,14 +734,14 @@ class VolumeImport extends Import
                 $currentIndex += 1;
 
                 if ($currentIndex >= $chunkSize) {
-                    $this->insertInChunks(ImageAnnotationLabel::class, $annotationLabels);
+                    ImageAnnotationLabel::insertChunked($annotationLabels);
                     $annotationLabels = [];
                     $currentIndex = 0;
                 }
             }
         }
 
-        $this->insertInChunks(ImageAnnotationLabel::class, $annotationLabels);
+        ImageAnnotationLabel::insertChunked($annotationLabels);
     }
 
     /**
@@ -779,14 +776,14 @@ class VolumeImport extends Import
                 $currentIndex += 1;
 
                 if ($currentIndex >= $chunkSize) {
-                    $this->insertInChunks(VideoAnnotation::class, $annotations);
+                    VideoAnnotation::insertChunked($annotations);
                     $annotations = [];
                     $currentIndex = 0;
                 }
             }
         }
 
-        $this->insertInChunks(VideoAnnotation::class, $annotations);
+        VideoAnnotation::insertChunked($annotations);
         // Try to save memory where we can here. The annotation(labels) arrays can get
         // huge.
         unset($annotations);
@@ -828,13 +825,13 @@ class VolumeImport extends Import
                 $currentIndex += 1;
 
                 if ($currentIndex >= $chunkSize) {
-                    $this->insertInChunks(VideoAnnotationLabel::class, $annotationLabels);
+                    VideoAnnotationLabel::insertChunked($annotationLabels);
                     $annotationLabels = [];
                     $currentIndex = 0;
                 }
             }
         }
 
-        $this->insertInChunks(VideoAnnotationLabel::class, $annotationLabels);
+        VideoAnnotationLabel::insertChunked($annotationLabels);
     }
 }

@@ -10,7 +10,6 @@ use Biigle\ImageAnnotation;
 use Biigle\ImageAnnotationLabel;
 use Biigle\ImageLabel;
 use Biigle\Project;
-use Biigle\Traits\ChunksInserts;
 use Biigle\Video;
 use Biigle\VideoAnnotation;
 use Biigle\VideoAnnotationLabel;
@@ -28,7 +27,7 @@ use Ramsey\Uuid\Uuid;
 #[DeleteWhenMissingModels]
 class CloneImagesOrVideos extends Job implements ShouldQueue
 {
-    use InteractsWithQueue, SerializesModels, ChunksInserts;
+    use InteractsWithQueue, SerializesModels;
 
 
     /**
@@ -184,7 +183,7 @@ class CloneImagesOrVideos extends Job implements ShouldQueue
                     unset($original['id']);
                     return $original;
                 });
-                $this->insertInChunks(Image::class, $insert->all());
+                Image::insertChunked($insert->all());
             });
 
     }
@@ -240,7 +239,7 @@ class CloneImagesOrVideos extends Job implements ShouldQueue
 
                     }
                 }
-                $this->insertInChunks(ImageAnnotation::class, $insertData);
+                ImageAnnotation::insertChunked($insertData);
 
                 // Get the IDs of all newly inserted annotations. Ordering is essential.
                 $newAnnotationIds = ImageAnnotation::whereIn('image_id', $chunkNewImageIds)
@@ -264,7 +263,7 @@ class CloneImagesOrVideos extends Job implements ShouldQueue
                         }
                     }
                 }
-                $this->insertInChunks(ImageAnnotationLabel::class, $insertData);
+                ImageAnnotationLabel::insertChunked($insertData);
 
             });
     }
@@ -300,7 +299,7 @@ class CloneImagesOrVideos extends Job implements ShouldQueue
                     unset($origin['id']);
                     return $origin;
                 });
-                $this->insertInChunks(ImageLabel::class, $labels->all());
+                ImageLabel::insertChunked($labels->all());
             });
     }
 
@@ -329,7 +328,7 @@ class CloneImagesOrVideos extends Job implements ShouldQueue
                     unset($original['id']);
                     return $original;
                 });
-                $this->insertInChunks(Video::class, $insert->all());
+                Video::insertChunked($insert->all());
             });
 
     }
@@ -385,7 +384,7 @@ class CloneImagesOrVideos extends Job implements ShouldQueue
 
                     }
                 }
-                $this->insertInChunks(VideoAnnotation::class, $insertData);
+                VideoAnnotation::insertChunked($insertData);
 
                 // Get the IDs of all newly inserted annotations. Ordering is essential.
                 $newAnnotationIds = VideoAnnotation::whereIn('video_id', $chunkNewVideoIds)
@@ -409,7 +408,7 @@ class CloneImagesOrVideos extends Job implements ShouldQueue
                         }
                     }
                 }
-                $this->insertInChunks(VideoAnnotationLabel::class, $insertData);
+                VideoAnnotationLabel::insertChunked($insertData);
 
             });
     }
@@ -446,7 +445,7 @@ class CloneImagesOrVideos extends Job implements ShouldQueue
                     unset($origin['id']);
                     return $origin;
                 });
-                $this->insertInChunks(VideoLabel::class, $labels->all());
+                VideoLabel::insertChunked($labels->all());
             });
     }
 

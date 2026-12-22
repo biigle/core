@@ -249,6 +249,26 @@ class LabelTreeImportTest extends TestCase
         $this->assertEquals($this->labelChild->color, $newLabel->color);
     }
 
+    public function testPerformLabelsWithinParamLimit()
+    {
+        for ($i = 0; $i < 3; $i++) {
+            LabelTest::create(['label_tree_id' => $this->labelTree->id]);
+        }
+        $expect = $this->labelTree->labels()->pluck('name', 'uuid')->sortKeys()->all();
+        $this->assertCount(5, $expect);
+        $import = $this->getDefaultImport();
+        $this->labelTree->delete();
+
+        // Each label has 4 columns, so the labels are inserted in chunks of three.
+        config(['biigle.db_param_limit' => 12]);
+        $this->assertQueriesWithinParamLimit();
+        $map = $import->perform();
+
+        $this->assertCount(5, $map['labels']);
+        $newTree = LabelTree::where('uuid', $this->labelTree->uuid)->first();
+        $this->assertSame($expect, $newTree->labels()->pluck('name', 'uuid')->sortKeys()->all());
+    }
+
     public function testPerformWithoutVersion()
     {
         $import = $this->getImport([$this->labelTree->id], LabelTreeImportWithoutVersionStub::class);
