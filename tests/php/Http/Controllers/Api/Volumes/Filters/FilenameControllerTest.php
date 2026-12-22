@@ -162,6 +162,41 @@ class FilenameControllerTest extends ApiTestCase
         $response->assertStatus(200);
     }
 
+    public function testIndexQuotedFilenamesWithComma()
+    {
+        $id = $this->volume()->id;
+
+        $image = ImageTest::create([
+            'volume_id' => $id,
+            'filename' => '1,2.jpg',
+        ]);
+        $image2 = ImageTest::create([
+            'volume_id' => $id,
+            'filename' => '2.jpg',
+        ]);
+        $image3 = ImageTest::create([
+            'volume_id' => $id,
+            'filename' => '3.jpg',
+        ]);
+
+        $this->beGuest();
+
+        $pattern = rawurlencode('"1,2.jpg"');
+        $this->json('GET', "/api/v1/volumes/{$id}/files/filter/filename/{$pattern}")
+            ->assertStatus(200)
+            ->assertExactJson([$image->id]);
+
+        $pattern = rawurlencode('"1,2.jpg", 3.jpg');
+        $this->json('GET', "/api/v1/volumes/{$id}/files/filter/filename/{$pattern}")
+            ->assertStatus(200)
+            ->assertSimilarJson([$image->id, $image3->id]);
+
+        $pattern = rawurlencode('"3.jpg"');
+        $this->json('GET', "/api/v1/volumes/{$id}/files/filter/filename/{$pattern}")
+            ->assertStatus(200)
+            ->assertExactJson([$image3->id]);
+    }
+
     public function testIndexCommaSeparatedVideoFilenames()
     {
         $vid = $this->volume(['media_type' => MediaType::VIDEO])->id;
