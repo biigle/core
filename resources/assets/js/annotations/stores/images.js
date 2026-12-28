@@ -33,6 +33,9 @@ class Images {
             vibrance: [0],
             gamma: [1],
         };
+        // Incremented on each change, so tiles know when they have to be redrawn.
+        this.colorAdjustmentVersion = 0;
+        this.showOriginalTiles = false;
         this.imageFileUri = '';
         this.tilesUri = '';
     }
@@ -86,6 +89,7 @@ class Images {
             // If this.fxCanvas is not initialized WebGL is not supported at all.
             this.fxCanvas = fx.canvas();
             this.fxTexture = null;
+            this.fxTileTexture = null;
             this.loadedImageTexture = null;
         } catch {
             console.warn('WebGL not supported. Color adjustment disabled.');
@@ -116,19 +120,26 @@ class Images {
         });
     }
 
+    supportsTileColorAdjustment(image) {
+        // WebGL can't access the pixels of tiles from another origin.
+        return Boolean(this.fxCanvas) && new URL(image.url, window.location.href).origin === window.location.origin;
+    }
+
     checkSupportsColorAdjustment(image) {
         if (!this.fxCanvas || image.crossOrigin) {
-            return false;
-        }
-
-        if (this.isTiledImage(image)) {
             this.supportsColorAdjustment = false;
             return;
         }
 
+        if (this.isTiledImage(image)) {
+            this.supportsColorAdjustment = this.supportsTileColorAdjustment(image);
+            return;
+        }
+
         // If we already have a drawn image we only need to check the support
-        // again if the image dimensions changed.
-        if (this.currentlyDrawnImage && this.currentlyDrawnImage.width === image.width && this.currentlyDrawnImage.height === image.height) {
+        // again if the image dimensions changed. The support of tiled or cross origin
+        // images does not depend on the dimensions.
+        if (this.currentlyDrawnImage && !this.isTiledImage(this.currentlyDrawnImage) && !this.currentlyDrawnImage.crossOrigin && this.currentlyDrawnImage.width === image.width && this.currentlyDrawnImage.height === image.height) {
             return this.supportsColorAdjustment;
         }
 
@@ -311,6 +322,44 @@ class Images {
         return image;
     }
 
+    applyColorAdjustment(texture) {
+        this.fxCanvas.draw(texture);
+
+        for (let type in this.colorAdjustment) {
+            if (this.colorAdjustment.hasOwnProperty(type) && this.isAdjustmentActive(type)) {
+                this.fxCanvas[type].apply(this.fxCanvas, this.colorAdjustment[type]);
+            }
+        }
+
+        this.fxCanvas.update();
+    }
+
+    drawColorAdjustedTile(tile, canvas) {
+        if (this.fxTileTexture) {
+            this.fxTileTexture.loadContentsOf(tile);
+        } else {
+            this.fxTileTexture = this.fxCanvas.texture(tile);
+        }
+
+        this.applyColorAdjustment(this.fxTileTexture);
+        // Setting the dimensions also clears the canvas.
+        canvas.width = tile.width;
+        canvas.height = tile.height;
+        canvas.getContext('2d').drawImage(this.fxCanvas, 0, 0);
+    }
+
+    /**
+     * Tiles that are rendered during the callback are shown without color adjustment.
+     */
+    withOriginalTiles(callback) {
+        this.showOriginalTiles = true;
+        try {
+            callback();
+        } finally {
+            this.showOriginalTiles = false;
+        }
+    }
+
     drawColorAdjustedImage(image) {
         if (this.loadedImageTexture !== image.source.src) {
             // Maybe redraw the unmodified image to the canvas again.
@@ -324,15 +373,7 @@ class Images {
             this.loadedImageTexture = image.source.src;
         }
 
-        this.fxCanvas.draw(this.fxTexture);
-
-        for (let type in this.colorAdjustment) {
-            if (this.colorAdjustment.hasOwnProperty(type) && this.isAdjustmentActive(type)) {
-                this.fxCanvas[type].apply(this.fxCanvas, this.colorAdjustment[type]);
-            }
-        }
-
-        this.fxCanvas.update();
+        this.applyColorAdjustment(this.fxTexture);
         image.canvas.getContext('2d').drawImage(this.fxCanvas, 0, 0);
         image.canvas._dirty = true;
 
@@ -344,10 +385,12 @@ class Images {
         this.checkSupportsColorAdjustment(image);
         this.currentlyDrawnImage = image;
 
-        if (this.supportsColorAdjustment && this.hasColorAdjustment) {
-            return this.drawColorAdjustedImage(image);
-        } else if (this.isTiledImage(image)) {
+        if (this.isTiledImage(image)) {
+            // The color adjustment is applied to each tile individually. See
+            // ColorAdjustedZoomify.
             return image;
+        } else if (this.supportsColorAdjustment && this.hasColorAdjustment) {
+            return this.drawColorAdjustedImage(image);
         }
 
         return this.drawSimpleImage(image);
@@ -403,6 +446,13 @@ class Images {
                     colorAdjustment[type].splice(i, 1, params[type][i]);
                 }
             }
+        }
+
+        this.colorAdjustmentVersion += 1;
+
+        if (this.isTiledImage(this.currentlyDrawnImage)) {
+            // The tiles are updated when the tile layer is rendered again.
+            return;
         }
 
         if (this.hasColorAdjustment) {

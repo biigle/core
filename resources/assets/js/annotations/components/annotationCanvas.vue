@@ -6,6 +6,7 @@ import AttachLabelInteraction from './annotationCanvas/attachLabelInteraction.vu
 import CanvasSource from '../ol/source/Canvas.js';
 import Circle from '@biigle/ol/geom/Circle';
 import Collection from '@biigle/ol/Collection';
+import ColorAdjustedZoomifySource from '../ol/source/ColorAdjustedZoomify.js';
 import ControlButton from './controlButton.vue';
 import DrawInteractions from './annotationCanvas/drawInteractions.vue';
 import Ellipse from '@biigle/ol/geom/Ellipse';
@@ -40,7 +41,6 @@ import VectorLayer from '@biigle/ol/layer/Vector';
 import VectorSource from '@biigle/ol/source/Vector';
 import View from '@biigle/ol/View';
 import ZoomControl from '@biigle/ol/control/Zoom';
-import ZoomifySource from '@biigle/ol/source/Zoomify';
 import ZoomLevel from './annotationCanvas/zoomLevel.vue';
 import ZoomToExtentControl from '@biigle/ol/control/ZoomToExtent';
 import ZoomToNativeControl from '../ol/ZoomToNativeControl.js';
@@ -697,7 +697,8 @@ export default {
             }
         },
         fireImageSourceChanged() {
-            const source = this.imageLayer?.getSource();
+            const layer = this.image?.tiled ? this.tiledImageLayer : this.imageLayer;
+            const source = layer?.getSource();
             if (source) {
                 source.changed();
             }
@@ -718,7 +719,7 @@ export default {
             if (!image) {
                 this.tiledImageLayer.setSource(null);
             } else {
-                this.tiledImageLayer.setSource(new ZoomifySource({
+                this.tiledImageLayer.setSource(new ColorAdjustedZoomifySource({
                     url: image.url,
                     size: [image.width, image.height],
                     // Set the extent like this instead of default so static images
