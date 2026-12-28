@@ -1,4 +1,5 @@
 <script>
+import ImagesStore from '../../stores/images.js';
 import LabelbotIndicator from '../labelbotIndicator.vue';
 import LabelbotPopup from '../labelbotPopup.vue';
 import Styles from '../../stores/styles.js';
@@ -188,7 +189,18 @@ export default {
                     resolve(this.getScaledImageSelection(mapScreenshot, x, y, w, h));
                 });
 
-                this.map.render();
+                if (!ImagesStore.hasColorAdjustment) {
+                    this.map.render();
+                    return;
+                }
+
+                // LabelBOT should get the original colors. Render synchronously so the
+                // image without color adjustment is never visible to the user.
+                try {
+                    ImagesStore.withOriginalTiles(() => this.map.renderSync());
+                } finally {
+                    this.map.renderSync();
+                }
             });
         },
         async createLabelbotImage(points) {

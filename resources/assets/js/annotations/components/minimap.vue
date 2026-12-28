@@ -3,6 +3,7 @@
 </template>
 
 <script>
+import ColorAdjustedZoomifySource from '../ol/source/ColorAdjustedZoomify.js';
 import Feature from '@biigle/ol/Feature';
 import ImageLayer from '@biigle/ol/layer/Image';
 import Map from '@biigle/ol/Map';
@@ -11,7 +12,6 @@ import TileLayer from '@biigle/ol/layer/Tile';
 import VectorLayer from '@biigle/ol/layer/Vector';
 import VectorSource from '@biigle/ol/source/Vector';
 import View from '@biigle/ol/View';
-import ZoomifySource from '@biigle/ol/source/Zoomify';
 import {fromExtent} from '@biigle/ol/geom/Polygon';
 import {getCenter} from '@biigle/ol/extent';
 
@@ -144,12 +144,15 @@ export default {
                 // minimap would flicker on zoom/pan sometimes.
                 if (this.currentLayer instanceof TileLayer) {
                     let image = this.$parent.image;
-                    source = new ZoomifySource({
+                    const tileSource = new ColorAdjustedZoomifySource({
                         url: image.url,
                         size: [image.width, image.height],
                         extent: [0, 0, image.width, image.height],
                         transition: 0,
                     });
+                    // Update the minimap if the color adjustment changed.
+                    source.on('change', () => tileSource.changed());
+                    source = tileSource;
                 }
 
                 this.currentLayer.setSource(source);
