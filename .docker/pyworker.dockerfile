@@ -1,4 +1,4 @@
-FROM python:3.13.18@sha256:f25cbd3f7c73c28bdcab476c93c93a2ec90970a8f5b8a7810533654207822390
+FROM python:3.13.18@sha256:c755b9da2bbf247d2ee0b9ea65436657f28b6e16fe086a8f5a3db99eea1d46de
 
 COPY .docker/requirements.txt /tmp/requirements.txt
 
